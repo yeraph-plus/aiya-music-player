@@ -301,8 +301,8 @@ pub fn roots_from_settings(conn: &rusqlite::Connection) -> Vec<PathBuf> {
     // 新键 `library.roots`（数组）**存在即权威，空数组就是空**——用户在 textarea 里删光了目录，自动刷新就不该再去扫任何地方；空数组回落旧键的话，
     // 自动刷新会按旧键 /系统 Music 把目录扫回来，症状是"已添加的目录移除不掉"。这里**不能用 `?`
     // 串起来**：`library.roots` 不存在时 `?` 会直接把整个解析判成"没配"，旧键分支永远走不到 —— 老用户的库根全在 `library.root` 里，症状是"自动刷新和手动扫描都说未配置任何扫描目录"，而界面看着一切正常。
-    let from_roots = crate::setting_has(conn, "library.roots").then(|| {
-        crate::setting_get(conn, "library.roots")
+    let from_roots = crate::setting::setting_has(conn, "library.roots").then(|| {
+        crate::setting::setting_get(conn, "library.roots")
             .and_then(|v| v.as_array().cloned())
             .map(|a| {
                 a.iter()
@@ -313,7 +313,7 @@ pub fn roots_from_settings(conn: &rusqlite::Connection) -> Vec<PathBuf> {
             .unwrap_or_default()
     });
     let list = from_roots.or_else(|| {
-        crate::setting_get(conn, "library.root")
+        crate::setting::setting_get(conn, "library.root")
             .and_then(|v| v.as_str().map(str::to_string))
             .filter(|s| !s.trim().is_empty())
             .map(|s| vec![s])
@@ -355,7 +355,7 @@ pub fn focused() -> bool {
 /// "两次刷新同时写库"。刷新本身 1 s 量级，排队不会积压。
 pub fn start_scheduler(app: tauri::AppHandle, params: Arc<RefreshParams>) {
     let (tx, rx) = mpsc::sync_channel::<Wake>(1);
-    if let Some(state) = app.try_state::<crate::AppState>() {
+    if let Some(state) = app.try_state::<crate::state::AppState>() {
         *state
             .refresh_wake
             .lock()
@@ -415,7 +415,7 @@ pub fn wake_settings(app: &tauri::AppHandle) {
 }
 
 fn wake(app: &tauri::AppHandle, msg: Wake) {
-    if let Some(state) = app.try_state::<crate::AppState>() {
+    if let Some(state) = app.try_state::<crate::state::AppState>() {
         if let Some(tx) = state
             .refresh_wake
             .lock()
@@ -430,7 +430,7 @@ fn wake(app: &tauri::AppHandle, msg: Wake) {
 
 /// 定时间隔（秒，0 = 关闭）。读设置内存镜像，不碰 DB。
 fn interval_secs(app: &tauri::AppHandle) -> u64 {
-    app.try_state::<crate::AppState>()
+    app.try_state::<crate::state::AppState>()
         .map(|state| {
             let v = state
                 .settings
@@ -453,7 +453,7 @@ fn interval_secs(app: &tauri::AppHandle) -> u64 {
 /* 快照读写 */
 
 fn store_last(app: &tauri::AppHandle, snapshot: RefreshSnapshot) {
-    if let Some(state) = app.try_state::<crate::AppState>() {
+    if let Some(state) = app.try_state::<crate::state::AppState>() {
         *state
             .last_refresh
             .lock()
@@ -496,7 +496,7 @@ mod tests {
     #[test]
     fn roots_read_legacy_single_key() {
         let (_dir, conn) = temp_conn();
-        crate::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old")).unwrap();
+        crate::setting::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old")).unwrap();
         assert_eq!(
             roots_from_settings(&conn),
             vec![PathBuf::from("D:/Music/Old")]
@@ -507,8 +507,8 @@ mod tests {
     #[test]
     fn roots_prefer_array_over_legacy() {
         let (_dir, conn) = temp_conn();
-        crate::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old")).unwrap();
-        crate::setting_set(&conn, "library.roots", &serde_json::json!(["D:/A", "D:/B"])).unwrap();
+        crate::setting::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old")).unwrap();
+        crate::setting::setting_set(&conn, "library.roots", &serde_json::json!(["D:/A", "D:/B"])).unwrap();
         assert_eq!(
             roots_from_settings(&conn),
             vec![PathBuf::from("D:/A"), PathBuf::from("D:/B")]
@@ -520,8 +520,8 @@ mod tests {
     #[test]
     fn empty_array_is_authoritative() {
         let (_dir, conn) = temp_conn();
-        crate::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old")).unwrap();
-        crate::setting_set(&conn, "library.roots", &serde_json::json!([])).unwrap();
+        crate::setting::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old")).unwrap();
+        crate::setting::setting_set(&conn, "library.roots", &serde_json::json!([])).unwrap();
         assert!(roots_from_settings(&conn).is_empty());
     }
 

@@ -189,13 +189,13 @@ pub mod commands {
     use tauri::{AppHandle, Manager};
 
     pub fn toggle(app: &AppHandle) {
-        if let Some(state) = app.try_state::<crate::AppState>() {
-            crate::cmd_toggle(&state, app);
+        if let Some(state) = app.try_state::<crate::state::AppState>() {
+            crate::commands::player::cmd_toggle(&state, app);
         }
     }
 
     pub fn play(app: &AppHandle) {
-        if let Some(state) = app.try_state::<crate::AppState>() {
+        if let Some(state) = app.try_state::<crate::state::AppState>() {
             if state
                 .player
                 .lock()
@@ -204,13 +204,13 @@ pub mod commands {
                 .status
                 == aiya_player::PlaybackStatus::Paused
             {
-                crate::cmd_toggle(&state, app);
+                crate::commands::player::cmd_toggle(&state, app);
             }
         }
     }
 
     pub fn pause(app: &AppHandle) {
-        if let Some(state) = app.try_state::<crate::AppState>() {
+        if let Some(state) = app.try_state::<crate::state::AppState>() {
             if state
                 .player
                 .lock()
@@ -219,13 +219,13 @@ pub mod commands {
                 .status
                 == aiya_player::PlaybackStatus::Playing
             {
-                crate::cmd_toggle(&state, app);
+                crate::commands::player::cmd_toggle(&state, app);
             }
         }
     }
 
     pub fn next(app: &AppHandle) {
-        if let Some(state) = app.try_state::<crate::AppState>() {
+        if let Some(state) = app.try_state::<crate::state::AppState>() {
             {
                 let mut actor = state
                     .player
@@ -233,12 +233,12 @@ pub mod commands {
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 actor.reduce(aiya_player::PlayerCommand::Next);
             }
-            crate::drive_and_emit(&state, app);
+            crate::commands::player::drive_and_emit(&state, app);
         }
     }
 
     pub fn prev(app: &AppHandle) {
-        if let Some(state) = app.try_state::<crate::AppState>() {
+        if let Some(state) = app.try_state::<crate::state::AppState>() {
             {
                 let mut actor = state
                     .player
@@ -246,13 +246,13 @@ pub mod commands {
                     .unwrap_or_else(std::sync::PoisonError::into_inner);
                 actor.reduce(aiya_player::PlayerCommand::Prev);
             }
-            crate::drive_and_emit(&state, app);
+            crate::commands::player::drive_and_emit(&state, app);
         }
     }
 
     pub fn seek(app: &AppHandle, position_ms: u64) {
-        if let Some(state) = app.try_state::<crate::AppState>() {
-            crate::cmd_seek(&state, app, position_ms);
+        if let Some(state) = app.try_state::<crate::state::AppState>() {
+            crate::commands::player::cmd_seek(&state, app, position_ms);
         }
     }
 }
@@ -286,8 +286,8 @@ fn handle_event(app: &AppHandle, event: souvlaki::MediaControlEvent) {
                 let ms = u64::try_from(pos.0.as_millis()).unwrap_or(0);
                 commands::seek(app, ms);
             }
-            E::Raise => crate::show_main_window(app),
-            E::Quit => crate::quit_app(app), // P2：退出前 flush 队列（与托盘退出一致）
+            E::Raise => crate::commands::player::show_main_window(app),
+            E::Quit => crate::commands::player::quit_app(app), // P2：退出前 flush 队列（与托盘退出一致）
             // MPRIS 专属（Linux），Windows 后端不会发
             E::OpenUri(_) | E::SetVolume(_) => {}
         }
@@ -300,7 +300,7 @@ fn handle_event(app: &AppHandle, event: souvlaki::MediaControlEvent) {
 
 fn seek_relative(app: &AppHandle, delta_ms: i64) -> Result<(), String> {
     let state = app
-        .try_state::<crate::AppState>()
+        .try_state::<crate::state::AppState>()
         .ok_or_else(|| "app state 不可用".to_string())?;
     let current = state
         .player

@@ -322,11 +322,11 @@ mod tests {
             let mut sent = Vec::new();
             assert!(apply_engine_intents(&mut |c| sent.push(c), &mut actor));
             assert!(sent.is_empty(), "编辑非当前项不应打断播放");
-            let p = crate::queue_persist_from_actor(&actor, true);
+            let p = crate::commands::player::queue_persist_from_actor(&actor, true);
             let items: Vec<_> = actor
                 .queue_refs()
                 .iter()
-                .map(crate::queue_item_from_ref)
+                .map(crate::commands::player::queue_item_from_ref)
                 .collect();
             aiya_data::save_queue_full(&mut conn, &p, &items).unwrap();
             let (saved, rows) = aiya_data::load_queue(&conn).unwrap().unwrap();

@@ -19,6 +19,17 @@ use std::collections::{BTreeMap, BTreeSet};
 const CLIENT_TS: &str = include_str!("../../ui/src/lib/ipc/client.ts");
 const LIB_RS: &str = include_str!("../src/lib.rs");
 
+/// 命令定义合集：命令体分散在 commands/ 各域文件（lib.rs 只留装配面），
+/// `parse_command_params` 的文本扫描对合集做。
+const COMMAND_SRC: &str = concat!(
+    include_str!("../src/lib.rs"),
+    include_str!("../src/commands/app.rs"),
+    include_str!("../src/commands/player.rs"),
+    include_str!("../src/commands/library.rs"),
+    include_str!("../src/commands/playlist.rs"),
+    include_str!("../src/commands/beets.rs"),
+);
+
 /// web 命令面专属（桌面壳**不注册**）：推流频道命令族只路由在 aiya-server
 /// 的 ROUTED（web 侧 `crates/aiya-server/tests/contract.rs` 守"UI⊆ROUTED"）。
 /// 桌面 backend-caps.streaming 恒无、StationPanel 不渲染，运行时永不调用；
@@ -175,8 +186,10 @@ fn parse_registered(src: &str) -> BTreeSet<String> {
             .strip_prefix("generate_handler![")
             .unwrap_or(item)
             .trim();
-        if !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_') {
-            out.insert(name.to_string());
+        // 条目可以是模块路径（`commands::app::app_info`）：合法路径段
+        // （字母/下划线/冒号），取末段作为命令名。
+        if !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ':') {
+            out.insert(name.rsplit("::").next().unwrap().to_string());
         }
     }
     out
@@ -311,7 +324,7 @@ fn every_ui_invoked_command_is_registered() {
 #[test]
 fn every_ui_argument_maps_to_a_rust_parameter() {
     let calls = all_ui_calls();
-    let params = parse_command_params(LIB_RS);
+    let params = parse_command_params(COMMAND_SRC);
     let mut problems: Vec<String> = Vec::new();
 
     for call in &calls {

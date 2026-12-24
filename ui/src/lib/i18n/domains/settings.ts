@@ -98,7 +98,8 @@ export const settingsZh = {
   'settings.system.disableSystemScale.hint':
     '忽略 Windows 的显示缩放，按 100% 渲染：文字变小、一屏内容更多；与「外观 → 界面缩放」叠加生效，改后立即应用无需重启',
   'settings.system.closeToTray': '关闭窗口时最小化到托盘',
-  'settings.system.closeToTray.hint': '打开后点关闭只是隐藏窗口，播放继续；要退出请用托盘菜单',
+  'settings.system.closeToTray.hint':
+    '打开后点关闭只是隐藏窗口；要退出请用托盘菜单。隐藏后是否继续播放由托盘菜单的「后台播放」决定',
   'settings.system.autoRefresh': '曲库自动刷新',
   'settings.system.autoRefresh.hint':
     '在别的软件里改了标签或移动了文件，播放器隔多久自己发现；关闭后仍会在切回窗口时刷一次',
@@ -265,7 +266,7 @@ export const settingsEn: Record<keyof typeof settingsZh, string> = {
     'Ignores Windows display scaling and renders at 100%: smaller text, more content per screen; stacks with "Appearance > UI scale" and applies immediately without a restart',
   'settings.system.closeToTray': 'Minimize to tray on close',
   'settings.system.closeToTray.hint':
-    'With this on, closing the window only hides it and playback continues; use the tray menu to quit',
+    'With this on, closing the window only hides it; use the tray menu to quit. Whether playback continues while hidden is controlled by "Background playback" in the tray menu',
   'settings.system.autoRefresh': 'Library auto-refresh',
   'settings.system.autoRefresh.hint':
     'How often the player notices tags edited or files moved in other software; when off it still refreshes once when you switch back to the window',

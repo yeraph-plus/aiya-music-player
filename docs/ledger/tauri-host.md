@@ -5,6 +5,8 @@
 
 ## 条目（新→旧）
 
+- 2026-11-21 · src-tauri/src/tray.rs（新建）、lib.rs `emit_player_state` / `CloseRequested` / `app_set_settings` · 托盘菜单扩为播放/暂停、上一首、下一首、后台播放（可勾选）、显示主窗口、退出；播放项文案与图标由播放状态驱动（`Cue` 缓存在句柄里，状态不变不触碰菜单），菜单图标在进程内按 16×16 子采样绘制（纯字形无底色，字形吃满画布，墨色随系统主题深浅切换），不引位图资源——muda 在 Windows 把菜单位图固定画进 16×16 DIB（`to_hbitmap` 目标矩形写死），提高像素尺寸无效，可见大小只能靠字形占满画布；后台播放开关存独立设置键 `tray_background_playback`（默认继续播放），关窗隐藏时按该开关决定是否先停声 · 分键而非并入 `app_settings`：UI 保存设置提交整个对象快照，与托盘共键会互相覆盖；切换标签时经 `set_language` 就地重写全部文案，无需重启。
+
 - 2026-11-18 · library_scan_body · 扫描终态绕过 100ms 进度节流，保证快速小曲库收到完成事件并刷新界面；隔离三首曲库重编译复测 done 与统计 · docs/77 C。
 
 - 2026-11-18 · aiya-server/scan.rs · 定时扫描静默运行，结果走刷新事件，不向阶段通道发送 RefreshSnapshot；手动扫描更新诊断快照，避免索引完成后被无 phase 载荷覆盖为 unknown · docs/76。
