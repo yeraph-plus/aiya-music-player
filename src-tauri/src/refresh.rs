@@ -496,7 +496,8 @@ mod tests {
     #[test]
     fn roots_read_legacy_single_key() {
         let (_dir, conn) = temp_conn();
-        crate::setting::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old")).unwrap();
+        crate::setting::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old"))
+            .unwrap();
         assert_eq!(
             roots_from_settings(&conn),
             vec![PathBuf::from("D:/Music/Old")]
@@ -507,8 +508,10 @@ mod tests {
     #[test]
     fn roots_prefer_array_over_legacy() {
         let (_dir, conn) = temp_conn();
-        crate::setting::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old")).unwrap();
-        crate::setting::setting_set(&conn, "library.roots", &serde_json::json!(["D:/A", "D:/B"])).unwrap();
+        crate::setting::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old"))
+            .unwrap();
+        crate::setting::setting_set(&conn, "library.roots", &serde_json::json!(["D:/A", "D:/B"]))
+            .unwrap();
         assert_eq!(
             roots_from_settings(&conn),
             vec![PathBuf::from("D:/A"), PathBuf::from("D:/B")]
@@ -520,7 +523,8 @@ mod tests {
     #[test]
     fn empty_array_is_authoritative() {
         let (_dir, conn) = temp_conn();
-        crate::setting::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old")).unwrap();
+        crate::setting::setting_set(&conn, "library.root", &serde_json::json!("D:/Music/Old"))
+            .unwrap();
         crate::setting::setting_set(&conn, "library.roots", &serde_json::json!([])).unwrap();
         assert!(roots_from_settings(&conn).is_empty());
     }

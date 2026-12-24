@@ -2,7 +2,6 @@
 
 use serde_json::Value;
 
-
 /* 工具：settings 表读写 */
 
 pub(crate) fn setting_get(conn: &rusqlite::Connection, key: &str) -> Option<Value> {
@@ -22,7 +21,11 @@ pub(crate) fn setting_has(conn: &rusqlite::Connection, key: &str) -> bool {
         .is_ok()
 }
 
-pub(crate) fn setting_set(conn: &rusqlite::Connection, key: &str, value: &Value) -> rusqlite::Result<()> {
+pub(crate) fn setting_set(
+    conn: &rusqlite::Connection,
+    key: &str,
+    value: &Value,
+) -> rusqlite::Result<()> {
     conn.execute(
         "INSERT INTO settings (key, value_json) VALUES (?1, ?2)
          ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json",
@@ -49,8 +52,7 @@ pub(crate) fn detect_system_language() -> String {
     "en".to_string()
 }
 
-
-const DEFAULT_SETTINGS: &str = r#"{
+pub(crate) const DEFAULT_SETTINGS: &str = r#"{
   "theme": "dark",
   "ambient": "aurora",
   "normalizeVolume": false,
@@ -68,7 +70,6 @@ const DEFAULT_SETTINGS: &str = r#"{
   "historyDays": 90,
   "shortcuts": {}
 }"#;
-
 
 #[cfg(test)]
 mod tests {

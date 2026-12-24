@@ -1,16 +1,15 @@
 //! app 域命令：信息/UI 状态/设置/诊断/歌词（10 条）。
 
-
 use tauri::{AppHandle, Manager, State};
 
 use serde_json::{json, Value};
 
+use super::Json;
 use crate::commands::player::engine_send;
 use crate::dto;
-use super::Json;
 use crate::setting::{setting_get, setting_set, DEFAULT_SETTINGS};
-use crate::{refresh, tray};
 use crate::state::AppState;
+use crate::{refresh, tray};
 
 /* app 命令 */
 
@@ -25,7 +24,6 @@ pub(crate) fn app_info(state: State<'_, AppState>) -> Result<dto::AppInfo, dto::
     })
 }
 
-
 #[tauri::command]
 pub(crate) fn app_get_ui_state(state: State<'_, AppState>) -> Result<Json, dto::ApiError> {
     state
@@ -39,7 +37,10 @@ pub(crate) fn app_get_ui_state(state: State<'_, AppState>) -> Result<Json, dto::
 /// 侧栏状态永不落盘，且每 600ms 抛一个 unhandled rejection。注入参数因此叫
 /// `app_state`，把 `state` 让给载荷。
 #[tauri::command]
-pub(crate) fn app_set_ui_state(app_state: State<'_, AppState>, state: Json) -> Result<(), dto::ApiError> {
+pub(crate) fn app_set_ui_state(
+    app_state: State<'_, AppState>,
+    state: Json,
+) -> Result<(), dto::ApiError> {
     app_state
         .db()
         .send(move |conn| setting_set(conn, "ui_state", &state).map_err(aiya_data::DbError::Sql))
@@ -184,7 +185,9 @@ pub(crate) fn app_set_settings(
 /// "系统媒体键"开关不存在（SMTC 常开），SMTC 健康走"最近错误"台账，
 /// 诊断里不报会话状态。
 #[tauri::command]
-pub(crate) fn app_diagnostics(state: State<'_, AppState>) -> Result<dto::Diagnostics, dto::ApiError> {
+pub(crate) fn app_diagnostics(
+    state: State<'_, AppState>,
+) -> Result<dto::Diagnostics, dto::ApiError> {
     let db_path = state.db_path.clone();
     Ok(dto::Diagnostics {
         version: env!("CARGO_PKG_VERSION").into(),
@@ -231,7 +234,6 @@ pub(crate) fn app_open_url(url: String) -> Result<(), dto::ApiError> {
 
 /* library 命令 */
 
-
 /// 歌词（P4）：同目录同名 .lrc → 解析。没找到回 `found=false`（UI 显示"暂无"，
 /// 不当错误）。trackId 是自有库的 tracks.id。
 #[tauri::command]
@@ -267,7 +269,6 @@ pub(crate) async fn lyrics_get(
     .map_err(dto::ApiError::internal)??;
     Ok(lyrics)
 }
-
 
 #[cfg(test)]
 mod tests {

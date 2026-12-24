@@ -188,7 +188,11 @@ fn parse_registered(src: &str) -> BTreeSet<String> {
             .trim();
         // 条目可以是模块路径（`commands::app::app_info`）：合法路径段
         // （字母/下划线/冒号），取末段作为命令名。
-        if !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ':') {
+        if !name.is_empty()
+            && name
+                .chars()
+                .all(|c| c.is_alphanumeric() || c == '_' || c == ':')
+        {
             out.insert(name.rsplit("::").next().unwrap().to_string());
         }
     }

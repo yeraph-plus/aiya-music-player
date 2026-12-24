@@ -5,11 +5,11 @@ use tauri::{AppHandle, Manager, State};
 use serde_json::Value;
 
 use super::Json;
-use crate::setting::{setting_get, setting_set};
-use crate::dto;
 use crate::commands::library::read_roots;
-use crate::{beets, enrichment, proc, refresh};
+use crate::dto;
+use crate::setting::{setting_get, setting_set};
 use crate::state::{beets_host, AppState};
+use crate::{beets, enrichment, proc, refresh};
 
 /// beets 环境状态（设置页诊断区）。低频查询，每次现查（探测 + 一次 status 往返）。
 /// 非 async 命令在主线程执行——probe 一次 discover + 一次 status 往返，
@@ -200,7 +200,9 @@ pub(crate) fn beets_inbox_imported_add(
 
 /// 自动刷新的当前配置与最近一次结果（诊断区读）。
 #[tauri::command]
-pub(crate) fn refresh_state(state: State<'_, AppState>) -> Result<dto::RefreshState, dto::ApiError> {
+pub(crate) fn refresh_state(
+    state: State<'_, AppState>,
+) -> Result<dto::RefreshState, dto::ApiError> {
     let interval_secs = state
         .settings
         .lock()
@@ -271,7 +273,9 @@ pub(crate) async fn beets_plugin_table(
 ///
 /// 进度复用 `beets:install` 事件流，结束时补 `finished` 带新 status。
 #[tauri::command]
-pub(crate) async fn beets_uninstall(app: AppHandle) -> Result<dto::beets::JobStarted, dto::ApiError> {
+pub(crate) async fn beets_uninstall(
+    app: AppHandle,
+) -> Result<dto::beets::JobStarted, dto::ApiError> {
     beets::start_uninstall(beets_host(&app))
         .map(|_| dto::beets::JobStarted { started: true })
         .map_err(dto::ApiError::internal)
@@ -434,7 +438,9 @@ pub(crate) async fn beets_query(
 /// 字段取决于他装了哪些插件）；那条查的是**索引增强的结论库**（应用独占，
 /// 字段固定是 xtractor 的那 20 个）。查询页用这条，智能歌单用那条。
 #[tauri::command]
-pub(crate) async fn beets_fields(app: AppHandle) -> Result<dto::beets::BeetsFieldCatalog, dto::ApiError> {
+pub(crate) async fn beets_fields(
+    app: AppHandle,
+) -> Result<dto::beets::BeetsFieldCatalog, dto::ApiError> {
     tauri::async_runtime::spawn_blocking(move || beets::field_catalog(&*beets_host(&app)))
         .await
         .map_err(dto::ApiError::internal)?
@@ -571,7 +577,6 @@ pub(crate) async fn enrichment_gc(
     .map_err(dto::ApiError::internal)?
     .map_err(dto::ApiError::internal)
 }
-
 
 #[cfg(test)]
 mod tests {

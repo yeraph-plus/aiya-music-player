@@ -7,14 +7,14 @@ use std::path::PathBuf;
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::dto;
 use crate::beets;
+use crate::dto;
 use crate::{paths, refresh, sidecar, smtc, tray};
-use std::sync::{Arc, Mutex};
-use std::sync::atomic::AtomicBool;
-use serde_json::Value;
 use aiya_data::DbHandle;
+use serde_json::Value;
+use std::sync::atomic::AtomicBool;
 use std::sync::MutexGuard;
+use std::sync::{Arc, Mutex};
 
 /* 时间小工具 */
 
@@ -122,7 +122,6 @@ fn history_cutoff_days(days: i64, now_secs: i64) -> Option<i64> {
     }
     Some(now_secs - days.clamp(1, MAX_HISTORY_DAYS).saturating_mul(86_400))
 }
-
 
 /// beets/enrichment 编排的桌面宿主环境：Tauri 事件出口 + paths + AppState。
 struct TauriBeetsHost {
@@ -369,7 +368,6 @@ pub(crate) fn fatal_dialog(message: &str) {
     tracing::error!(%message, "启动失败");
 }
 
-
 /// 批量收集 ID 的硬上限（防极端库把队列撑爆；超限会记 warn）。
 pub(crate) const ID_COLLECT_CAP: usize = 50_000;
 
@@ -379,7 +377,6 @@ pub(crate) const ID_COLLECT_CAP: usize = 50_000;
 /// 5 万首（[`ID_COLLECT_CAP`]）约 56 个往返，既不撞上限，也不至于为
 /// 一次点播拼出上万占位符的巨型 SQL。
 pub(crate) const TRACK_REF_IN_CHUNK: usize = 900;
-
 
 #[cfg(test)]
 mod tests {

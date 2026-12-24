@@ -34,24 +34,25 @@ mod tray;
 
 use pump::{PumpCore, PumpEffect};
 
-mod commands;
 mod artwork;
+mod commands;
 mod setting;
 mod state;
 
 // run() 与事件泵用到的跨域项（命令面本体经 generate_handler 的模块路径引用）。
 use artwork::artwork_protocol;
+use commands::app::apply_scale_policy;
 use commands::beets::setting_str_value;
 use commands::library::record_history;
 use commands::player::{
-    apply_engine_intents, apply_scale_policy, build_queue_refs, emit_player_state, engine_send,
+    apply_engine_intents, build_queue_refs, emit_player_state, engine_send,
     persist_queue_full_snapshot, persist_queue_state_handle, queue_full_persist_snapshot,
     show_main_window,
 };
 use setting::{detect_system_language, setting_get, setting_set, DEFAULT_SETTINGS};
 use state::{
-    beets_host, default_artwork_dir, default_db_path, fatal_dialog, now_ms_u64,
-    AudioStateSnapshot, AppState,
+    beets_host, default_artwork_dir, default_db_path, fatal_dialog, now_ms_u64, AppState,
+    AudioStateSnapshot,
 };
 
 /* 命令命名 ↔ invoke 名映射（Tauri 蛇形转换约定）——契约测试的锚 */

@@ -425,7 +425,8 @@ fn commit_background(app: &AppHandle, enabled: bool) -> Result<(), String> {
     state
         .db()
         .send(move |conn| {
-            crate::setting::setting_set(conn, KEY_BACKGROUND, &stored).map_err(aiya_data::DbError::Sql)
+            crate::setting::setting_set(conn, KEY_BACKGROUND, &stored)
+                .map_err(aiya_data::DbError::Sql)
         })
         .map_err(|e| e.to_string())?;
     state.tray_background.store(enabled, Ordering::Relaxed);

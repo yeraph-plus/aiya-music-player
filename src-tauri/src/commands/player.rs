@@ -4,14 +4,13 @@ use std::sync::{Arc, Mutex};
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
-
 use aiya_data::repo::{self, TrackWindowQuery};
 
 use super::Json;
-use crate::setting::{setting_get, setting_set};
 use crate::dto;
-use crate::{drop, pump, smtc, tray};
+use crate::setting::{setting_get, setting_set};
 use crate::state::{AppState, ID_COLLECT_CAP, TRACK_REF_IN_CHUNK};
+use crate::{drop, pump, smtc, tray};
 
 /// 频谱 tap 订阅开关（C6：订阅制，关闭时引擎内零开销）。
 /// UI 频谱面板打开/关闭时调用。
@@ -80,7 +79,9 @@ pub(crate) fn player_set_eq(
 /// 当前 EQ 设置（面板打开时回读一次；低频，直接走 DB 不进缓存）。
 /// 没保存过 = 默认（关 + 全 0 dB）。
 #[tauri::command]
-pub(crate) fn player_get_eq(app_state: State<'_, AppState>) -> Result<dto::EqSettings, dto::ApiError> {
+pub(crate) fn player_get_eq(
+    app_state: State<'_, AppState>,
+) -> Result<dto::EqSettings, dto::ApiError> {
     let saved = app_state
         .db()
         .send(|conn| Ok(setting_get(conn, "eq")))
@@ -95,7 +96,6 @@ pub(crate) fn player_get_eq(app_state: State<'_, AppState>) -> Result<dto::EqSet
             pregain: 0.0,
         }))
 }
-
 
 /* player：PlayerActor + 引擎适配（P2 真实现） */
 
@@ -361,7 +361,10 @@ pub(crate) fn apply_engine_intents(state: &AppState, actor: &mut aiya_player::Pl
 
 /// Actor 归约后统一收尾：取 pending load → 发引擎；同步音量；推状态。
 /// 返回新快照（命令返回值用）。
-pub(crate) fn drive_and_emit(state: &State<'_, AppState>, app: &AppHandle) -> aiya_player::PlayerState {
+pub(crate) fn drive_and_emit(
+    state: &State<'_, AppState>,
+    app: &AppHandle,
+) -> aiya_player::PlayerState {
     let mut actor = state
         .player
         .lock()
@@ -576,7 +579,9 @@ pub(crate) fn build_queue_refs(
 }
 
 #[tauri::command]
-pub(crate) fn player_state(state: State<'_, AppState>) -> Result<aiya_player::PlayerState, dto::ApiError> {
+pub(crate) fn player_state(
+    state: State<'_, AppState>,
+) -> Result<aiya_player::PlayerState, dto::ApiError> {
     let actor = state
         .player
         .lock()
@@ -585,7 +590,9 @@ pub(crate) fn player_state(state: State<'_, AppState>) -> Result<aiya_player::Pl
 }
 
 #[tauri::command]
-pub(crate) fn player_queue(state: State<'_, AppState>) -> Result<aiya_player::QueueSnapshot, dto::ApiError> {
+pub(crate) fn player_queue(
+    state: State<'_, AppState>,
+) -> Result<aiya_player::QueueSnapshot, dto::ApiError> {
     let actor = state
         .player
         .lock()
@@ -724,7 +731,11 @@ pub(crate) fn player_toggle(
 }
 
 /// Seek 的内部实现（tauri command 与 SMTC 回调共用）。
-pub(crate) fn cmd_seek(state: &AppState, app: &AppHandle, position_ms: u64) -> aiya_player::PlayerState {
+pub(crate) fn cmd_seek(
+    state: &AppState,
+    app: &AppHandle,
+    position_ms: u64,
+) -> aiya_player::PlayerState {
     engine_send(state, aiya_audio::EngineCommand::Seek(position_ms));
     {
         let mut actor = state
@@ -1267,7 +1278,6 @@ pub(crate) async fn live_pick_playlist(app: AppHandle) -> Result<Option<String>,
     .unwrap_or(None);
     Ok(picked.map(|p| p.to_string_lossy().into_owned()))
 }
-
 
 #[cfg(test)]
 mod tests {

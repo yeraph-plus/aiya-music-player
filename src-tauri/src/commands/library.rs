@@ -11,12 +11,12 @@ use serde_json::Value;
 use aiya_data::repo::{self, TrackWindowQuery};
 use aiya_data::scanner;
 
-use crate::commands::player::prune_queue_for_deleted;
 use super::Json;
-use crate::proc;
-use crate::setting::{setting_get, setting_set};
+use crate::commands::player::prune_queue_for_deleted;
 use crate::dto;
+use crate::proc;
 use crate::refresh;
+use crate::setting::{setting_get, setting_set};
 use crate::state::{now_secs, AppState, ID_COLLECT_CAP};
 use serde_json::json;
 
@@ -112,7 +112,9 @@ pub(crate) async fn library_tracks(
 }
 
 #[tauri::command]
-pub(crate) fn library_stats(state: State<'_, AppState>) -> Result<dto::LibraryStats, dto::ApiError> {
+pub(crate) fn library_stats(
+    state: State<'_, AppState>,
+) -> Result<dto::LibraryStats, dto::ApiError> {
     let db_path = state.db_path.clone();
     state
         .db()
@@ -184,7 +186,9 @@ pub(crate) async fn library_artists(
 
 /// 曲库现有流派列表（动态歌单"流派"条件的下拉数据源）。
 #[tauri::command]
-pub(crate) async fn library_genres(state: State<'_, AppState>) -> Result<Vec<String>, dto::ApiError> {
+pub(crate) async fn library_genres(
+    state: State<'_, AppState>,
+) -> Result<Vec<String>, dto::ApiError> {
     let db = state.db().clone();
     let genres = tauri::async_runtime::spawn_blocking(move || {
         db.send(move |conn| aiya_data::facets::distinct_genres(conn))
@@ -797,7 +801,6 @@ pub(crate) fn tracks_resolve_paths(
 
 /* playlist 命令 */
 
-
 /// 播放历史：一曲播完（EngineEvent::Eof，自然结束或用户切走）记一条。
 /// seconds_played = 该曲播放时长（v1 记整曲；中途跳过不细分百分比）。
 ///
@@ -825,9 +828,10 @@ pub(crate) fn record_history(state: &AppState, track_id: &str, seconds_played: u
     state.prune_history();
 }
 
-
 #[tauri::command]
-pub(crate) fn history_stats(state: State<'_, AppState>) -> Result<dto::history::HistoryStats, dto::ApiError> {
+pub(crate) fn history_stats(
+    state: State<'_, AppState>,
+) -> Result<dto::history::HistoryStats, dto::ApiError> {
     // 包一层闭包：`send` 给的是 `&mut Connection`，而 SQL 主体只要 `&Connection`
     state
         .db()
@@ -903,7 +907,6 @@ pub(crate) fn history_clear(
 }
 
 /* aiya-artwork 协议 */
-
 
 #[cfg(test)]
 mod tests {

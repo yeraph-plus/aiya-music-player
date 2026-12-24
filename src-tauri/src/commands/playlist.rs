@@ -563,7 +563,6 @@ pub(crate) async fn playlist_export(
     Ok(dto::playlist::PlaylistExportResult { path, count })
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -594,7 +593,7 @@ mod tests {
         )
         .unwrap();
 
-        let all = crate::playlist_list_all(&conn).expect("歌单列表不能报错");
+        let all = super::playlist_list_all(&conn).expect("歌单列表不能报错");
         assert_eq!(all.len(), 1);
         let p = &all[0];
         assert_eq!(p.name, "通勤");
