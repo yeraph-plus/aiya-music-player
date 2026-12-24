@@ -577,4 +577,3 @@ pub(crate) async fn enrichment_gc(
     .map_err(dto::ApiError::internal)?
     .map_err(dto::ApiError::internal)
 }
-

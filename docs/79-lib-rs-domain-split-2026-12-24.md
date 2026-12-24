@@ -74,4 +74,20 @@ src-tauri/src/
 - **Rust 侧（cargo check/clippy/test/gen:types:check/e2e）交线上 CI 跑**：
   本机无工具链，按用户拍板推 main 触发 ci.yml（test:all + clippy -D warnings
   + gen:types:check + e2e + http e2e + beets 九 smoke）。
-  （结果待回填：run id 与结论）
+- **CI 收敛过程（六轮）**：
+  1. 244d0a6：Linux job 红——3 处 tests 模块说明行是裸句子没注释前缀
+     （docs/60 规则），删除；
+  2. 42989bc：主 job 54 处编译错——缺跨域导入（setting_get/setting_set/
+     Json/8 个助手）、trait impl 内非法 pub(crate)（E0449）、域文件测试
+     `crate::` 应为 `super::` 等，全部修复；
+  3. 3e78a45：4 处错 + fmt 漂移 84+/58-——DEFAULT_SETTINGS 私有、
+     apply_scale_policy 导入放错域、fmt 经 Docker 容器（rustup component
+     add rustfmt）补齐；
+  4. 044cd6e：仅 E0446——`persist_queue_full_snapshot` 的 pub(crate) 签名
+     暴露私有 `QueueFullPersist`，struct 提 pub(crate)；
+  5. 0ab8400：clippy -D warnings 最后一波——7 组未用导入（拆分时按旧
+     lib.rs 照搬、部分正文只走全限定路径）+ 7 个测试模块未用 `use super::*`
+     （测试全用 `super::xxx` 全限定调用）+ lib.rs items after a test module
+     （lib_tests 挪到文件末尾）。删空测试模块 3 个（app/beets/setting 域
+     模块里只有 glob）。本地 grep 逐项确认无裸引用残留后再推。
+  （最终结论待回填：run id 与各 job 结论）

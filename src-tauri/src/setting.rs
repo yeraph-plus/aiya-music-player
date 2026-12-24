@@ -70,4 +70,3 @@ pub(crate) const DEFAULT_SETTINGS: &str = r#"{
   "historyDays": 90,
   "shortcuts": {}
 }"#;
-
