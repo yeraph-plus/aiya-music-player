@@ -11,7 +11,7 @@ use crate::dto;
 use crate::beets;
 use crate::{paths, refresh, sidecar, smtc, tray};
 use std::sync::{Arc, Mutex};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use serde_json::Value;
 use aiya_data::DbHandle;
 use std::sync::MutexGuard;
