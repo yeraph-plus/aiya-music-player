@@ -91,3 +91,13 @@ src-tauri/src/
      （lib_tests 挪到文件末尾）。删空测试模块 3 个（app/beets/setting 域
      模块里只有 glob）。本地 grep 逐项确认无裸引用残留后再推。
   （最终结论待回填：run id 与各 job 结论）
+- **最终结论（run [51629894076](https://github.com/yeraph-plus/aiya-music-player/actions/runs/51629894076)，commit cd389e2，2026-12-24）**：
+  - ✅ Rust + 前端 + e2e · ✅ Linux · 跨平台 crate 测试 · ✅ beets 契约与维护 smoke
+  - ❌ cargo-audit：RUSTSEC 依赖通告（cookie/serde_json×3/url/chrono/paste 等），
+    **拆分前已存在**，与本任务无关，属独立依赖升级任务
+  - 七轮收敛总计：54+ 编译错 → E0449 → fmt 漂移 → E0446 → clippy 未用导入
+    → EOF 空行，每轮错误类别单一化，最终主 job 与 Linux job 全绿。
+  - 教训两条（对下次"本机无工具链 + CI 验证"流程）：①删除类编辑后必须
+    检查文件尾空行（rustfmt EOF 单换行要求，本地 check-style 查不到）；
+    ②clippy 未用导入要在删完后对同文件测试模块再甄别一遍——顶层导入
+    在 test target 下会因测试引用而"被用"，lib/test 两轮报错集合不同。
