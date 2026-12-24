@@ -7,6 +7,7 @@ use tauri::{AppHandle, Manager, State};
 use aiya_data::ids;
 use aiya_data::playlist as playlist_repo;
 
+use super::Json;
 use crate::dto;
 use crate::state::{now_secs, AppState};
 use serde_json::json;

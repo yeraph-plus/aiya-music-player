@@ -4,6 +4,8 @@ use tauri::{AppHandle, Manager, State};
 
 use serde_json::Value;
 
+use super::Json;
+use crate::setting::{setting_get, setting_set};
 use crate::dto;
 use crate::commands::library::read_roots;
 use crate::{beets, enrichment, proc, refresh};
@@ -93,7 +95,7 @@ pub(crate) fn beets_cancel() -> Result<dto::beets::CancelRequested, dto::ApiErro
  */
 
 /// 从 settings 读一个字符串键（空串视为未设置）。
-fn setting_str_value(conn: &rusqlite::Connection, key: &str) -> Option<String> {
+pub(crate) fn setting_str_value(conn: &rusqlite::Connection, key: &str) -> Option<String> {
     setting_get(conn, key)
         .and_then(|v| v.as_str().map(str::to_string))
         .filter(|s| !s.trim().is_empty())

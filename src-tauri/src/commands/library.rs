@@ -1,6 +1,7 @@
 //! library 域命令：曲库浏览/扫描/曲库根/整理/历史（21 条）。
 
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -11,6 +12,9 @@ use aiya_data::repo::{self, TrackWindowQuery};
 use aiya_data::scanner;
 
 use crate::commands::player::prune_queue_for_deleted;
+use super::Json;
+use crate::proc;
+use crate::setting::{setting_get, setting_set};
 use crate::dto;
 use crate::refresh;
 use crate::state::{now_secs, AppState, ID_COLLECT_CAP};

@@ -1,5 +1,7 @@
 //! settings 表读写、系统语言探测与默认配置（状态/命令/事件泵共用）。
 
+use serde_json::Value;
+
 
 /* 工具：settings 表读写 */
 

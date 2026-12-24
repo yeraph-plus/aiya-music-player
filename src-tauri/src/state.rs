@@ -162,7 +162,7 @@ impl aiya_host_core::BeetsHost for TauriBeetsHost {
                 .ok()
         })
     }
-    pub(crate) fn setting_str(&self, key: &str) -> Option<String> {
+    fn setting_str(&self, key: &str) -> Option<String> {
         self.app
             .try_state::<AppState>()
             .and_then(|st| st.setting_str(key))
@@ -183,7 +183,7 @@ impl aiya_host_core::BeetsHost for TauriBeetsHost {
             )
             .is_ok()
     }
-    pub(crate) fn enrich_store(&self) -> Result<std::sync::Arc<aiya_beets_store::Store>, String> {
+    fn enrich_store(&self) -> Result<std::sync::Arc<aiya_beets_store::Store>, String> {
         let state = self.app.state::<AppState>();
         state.enrich_store(&self.app)
     }

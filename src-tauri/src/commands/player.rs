@@ -7,6 +7,8 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use aiya_data::repo::{self, TrackWindowQuery};
 
+use super::Json;
+use crate::setting::{setting_get, setting_set};
 use crate::dto;
 use crate::{drop, pump, smtc, tray};
 use crate::state::{AppState, ID_COLLECT_CAP, TRACK_REF_IN_CHUNK};
@@ -273,7 +275,7 @@ fn ref_from_transient(item: &aiya_data::QueueItem) -> Option<aiya_player::TrackR
 }
 
 /// 锁内：取全量落库数据（不做 IO）。
-fn queue_full_persist_snapshot(
+pub(crate) fn queue_full_persist_snapshot(
     state: &AppState,
     actor: &aiya_player::PlayerActor,
 ) -> QueueFullPersist {
@@ -286,7 +288,7 @@ fn queue_full_persist_snapshot(
 }
 
 /// 锁外：全量落库（queue_items 重写 + 状态行）。切歌/清空后调用。
-fn persist_queue_full_snapshot(state: &AppState, snap: QueueFullPersist) {
+pub(crate) fn persist_queue_full_snapshot(state: &AppState, snap: QueueFullPersist) {
     let QueueFullPersist { p, items } = snap;
     let result: aiya_data::DbResult<()> = state
         .db()
@@ -353,7 +355,7 @@ pub(crate) fn prune_queue_for_deleted(state: &AppState, app: &AppHandle, deleted
 /// 必须随下发走，`let _ =` 丢掉它"记住播放进度"就不成立。下发逻辑本身在
 /// `pump::apply_engine_intents`
 /// （纯逻辑、可注入出口，有单元测试锁定指令顺序），这里只负责接上引擎通道。
-fn apply_engine_intents(state: &AppState, actor: &mut aiya_player::PlayerActor) -> bool {
+pub(crate) fn apply_engine_intents(state: &AppState, actor: &mut aiya_player::PlayerActor) -> bool {
     pump::apply_engine_intents(&mut |cmd| engine_send(state, cmd), actor)
 }
 
@@ -544,7 +546,7 @@ fn track_refs_by_ids_db(db: &aiya_data::DbHandle, ids: &[String]) -> Vec<aiya_pl
 ///   前缀派生的，不能直接从条目上读）。
 ///
 /// 为什么不能让宿主"拿 id 列表回查"：临时项不在 `tracks` 表里，回查永远空。
-fn build_queue_refs(
+pub(crate) fn build_queue_refs(
     state: &State<'_, AppState>,
     items: &[aiya_data::QueueItem],
     current_index: i64,
