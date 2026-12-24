@@ -10,7 +10,6 @@ use aiya_data::playlist as playlist_repo;
 use super::Json;
 use crate::dto;
 use crate::state::{now_secs, AppState};
-use serde_json::json;
 
 /// 摘要查询：行字段 + 3 个聚合子查询（曲目数 / 总时长 / 首个有封面的曲目）。
 /// 顺序由 `sort_position`（0002 迁移新增）承载 —— 侧栏拖动排序要能持久化，
@@ -565,7 +564,6 @@ pub(crate) async fn playlist_export(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     /// 歌单摘要的三个聚合子查询 + 秒→毫秒换算。
     ///

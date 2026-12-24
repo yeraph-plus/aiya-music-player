@@ -269,8 +269,3 @@ pub(crate) async fn lyrics_get(
     .map_err(dto::ApiError::internal)??;
     Ok(lyrics)
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-}

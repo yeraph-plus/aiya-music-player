@@ -1,10 +1,6 @@
 //! player 域命令与播放编排机器（24 条命令 + 状态出口/持久化/队列装配）。
 
-use std::sync::{Arc, Mutex};
-
 use tauri::{AppHandle, Emitter, Manager, State};
-
-use aiya_data::repo::{self, TrackWindowQuery};
 
 use super::Json;
 use crate::dto;
@@ -1281,7 +1277,6 @@ pub(crate) async fn live_pick_playlist(app: AppHandle) -> Result<Option<String>,
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::pump::position_emit_due;
 
     /// P0-1 回归：节流基准必须是泵私有变量，不能被任何"刚刚被归约"的

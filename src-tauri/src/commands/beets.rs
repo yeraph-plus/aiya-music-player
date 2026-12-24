@@ -7,7 +7,7 @@ use serde_json::Value;
 use super::Json;
 use crate::commands::library::read_roots;
 use crate::dto;
-use crate::setting::{setting_get, setting_set};
+use crate::setting::setting_get;
 use crate::state::{beets_host, AppState};
 use crate::{beets, enrichment, proc, refresh};
 
@@ -578,7 +578,3 @@ pub(crate) async fn enrichment_gc(
     .map_err(dto::ApiError::internal)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-}

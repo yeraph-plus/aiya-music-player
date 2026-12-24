@@ -55,35 +55,6 @@ use state::{
     AudioStateSnapshot,
 };
 
-/* 命令命名 ↔ invoke 名映射（Tauri 蛇形转换约定）——契约测试的锚 */
-#[cfg(test)]
-mod lib_tests {
-    use super::*;
-
-    #[test]
-    fn snake_case_mapping_matches_tauri_convention() {
-        // Tauri 只做 camelCase→snake_case，名字不同就收不到值（P1-17 的成因）。
-        // 这里锚定我们依赖的映射规则本身。
-        let cases = [
-            ("trackIds", "track_ids"),
-            ("state", "state"),
-            ("from", "from"),
-        ];
-        for (camel, snake) in cases {
-            let mut out = String::new();
-            for c in camel.chars() {
-                if c.is_ascii_uppercase() {
-                    out.push('_');
-                    out.push(c.to_ascii_lowercase());
-                } else {
-                    out.push(c);
-                }
-            }
-            assert_eq!(out, snake);
-        }
-    }
-}
-
 /// 便携版环境准备（`main` 在建任何窗口之前调用，见 `paths::prepare_portable_env`）。
 pub use paths::prepare_portable_env;
 
@@ -760,4 +731,31 @@ pub fn run() {
                 }
             }
         });
+}
+
+/* 命令命名 ↔ invoke 名映射（Tauri 蛇形转换约定）——契约测试的锚 */
+#[cfg(test)]
+mod lib_tests {
+    #[test]
+    fn snake_case_mapping_matches_tauri_convention() {
+        // Tauri 只做 camelCase→snake_case，名字不同就收不到值（P1-17 的成因）。
+        // 这里锚定我们依赖的映射规则本身。
+        let cases = [
+            ("trackIds", "track_ids"),
+            ("state", "state"),
+            ("from", "from"),
+        ];
+        for (camel, snake) in cases {
+            let mut out = String::new();
+            for c in camel.chars() {
+                if c.is_ascii_uppercase() {
+                    out.push('_');
+                    out.push(c.to_ascii_lowercase());
+                } else {
+                    out.push(c);
+                }
+            }
+            assert_eq!(out, snake);
+        }
+    }
 }

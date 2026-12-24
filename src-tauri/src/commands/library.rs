@@ -6,8 +6,6 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use serde_json::Value;
-
 use aiya_data::repo::{self, TrackWindowQuery};
 use aiya_data::scanner;
 
@@ -910,7 +908,6 @@ pub(crate) fn history_clear(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
 
     /// 目录前缀归一化：小写 + 尾部分隔符。尾分隔符是命门——不带的话
     /// `D:\Music` 会误伤 `D:\Music Backup`（前缀字符串包含关系）。

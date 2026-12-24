@@ -71,7 +71,3 @@ pub(crate) const DEFAULT_SETTINGS: &str = r#"{
   "shortcuts": {}
 }"#;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-}

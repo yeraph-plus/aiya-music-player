@@ -10,10 +10,8 @@ use tauri::{AppHandle, Emitter, Manager};
 use crate::beets;
 use crate::dto;
 use crate::{paths, refresh, sidecar, smtc, tray};
-use aiya_data::DbHandle;
 use serde_json::Value;
 use std::sync::atomic::AtomicBool;
-use std::sync::MutexGuard;
 use std::sync::{Arc, Mutex};
 
 /* 时间小工具 */
