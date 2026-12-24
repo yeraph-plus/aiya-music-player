@@ -281,5 +281,4 @@ pub(crate) async fn lyrics_get(
 #[cfg(test)]
 mod tests {
     use super::*;
-    歌词与 app 域同文件（docs/36 口径）。
 }

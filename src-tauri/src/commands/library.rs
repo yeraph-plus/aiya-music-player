@@ -904,7 +904,6 @@ pub(crate) fn history_clear(
 #[cfg(test)]
 mod tests {
     use super::*;
-    record_history 被 run() 事件泵调用（pub(crate)）。
 
     /// 目录前缀归一化：小写 + 尾部分隔符。尾分隔符是命门——不带的话
     /// `D:\Music` 会误伤 `D:\Music Backup`（前缀字符串包含关系）。

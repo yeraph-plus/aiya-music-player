@@ -384,7 +384,6 @@ pub(crate) const TRACK_REF_IN_CHUNK: usize = 900;
 #[cfg(test)]
 mod tests {
     use super::*;
-    测试随 history_cutoff_days 搬入（原 lib_tests）。
 
     /// historyDays 极端值不得让裁剪下限回绕（P2）：release 下
     /// `days * 86_400` 溢出回绕成负数时，cutoff 落到未来，一次裁剪
