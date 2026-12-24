@@ -213,7 +213,7 @@ pub(crate) fn queue_persist_from_actor(
 /// 全量落库所需的数据快照。player 锁内取，锁外写——拆成两半是因为
 /// `save_queue_full` 走 DbHandle 单 worker 串行，锁内等它会把命令路径、
 /// 事件泵、SMTC 全部拖住。
-struct QueueFullPersist {
+pub(crate) struct QueueFullPersist {
     p: aiya_data::QueuePersist,
     items: Vec<aiya_data::QueueItem>,
 }
