@@ -3,7 +3,7 @@ import type { MockSeed } from '../lib/ipc/mock/backend';
 import { AMBIENT_SCHEMES, BG_SPECTRUM_STYLES, SPECTRUM_STYLES, normalizeUiScale } from '../lib/settings';
 import { stationCommands } from './stations';
 
-const PAGES = ['home', 'library', 'playlist', 'albums', 'artists', 'album', 'artist', 'search', 'nowPlaying', 'settings', 'beets', 'live', 'broadcast'] as const;
+const PAGES = ['home', 'library', 'playlist', 'albums', 'artists', 'album', 'artist', 'search', 'nowPlaying', 'settings', 'live', 'broadcast'] as const;
 const SCENES = ['standard', 'long', 'empty', 'issues', 'runtime-error'] as const;
 
 /** 开发态查询参数仅在装配时形成契约形状的数据，不写 UI store。 */

@@ -64,9 +64,9 @@ class LibraryStore {
 
   /**
    * 曲库流派列表（动态歌单"流派"条件的下拉数据源）。
-   * 带会话级缓存 + 60s TTL：流派集合只在扫描/beets 同步后才会变，模态框
-   * 每次打开都查一遍是浪费；扫描走 `invalidateGenres()` 精确失效，beets
-   * 同步没有统一收尾钩子，用 TTL 兜底。
+   * 带会话级缓存 + 60s TTL：流派集合只在扫描后才会变，模态框
+   * 每次打开都查一遍是浪费；扫描走 `invalidateGenres()` 精确失效，
+   * 文件被外部改动的场景没有统一收尾钩子，用 TTL 兜底。
    */
   #genresCache: { items: string[]; at: number } | null = null;
   async genres(): Promise<string[]> {

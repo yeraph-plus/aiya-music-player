@@ -128,7 +128,7 @@ class ScanStore {
       }
     };
 
-    return events.beetsImport((raw) => {
+    return events.libraryRefreshed((raw) => {
       const type = typeof raw.type === 'string' ? raw.type : '';
       if (type === 'libraryRefreshed') {
         const snap = readRefreshSnapshot(raw);
@@ -152,7 +152,7 @@ class ScanStore {
 
 /**
  * 动态 JSON → `RefreshSnapshot`：逐字段 typeof 收口（与 ui store 的
- * `readBeetsStatus` 同一方式）。
+ * `readRefreshSnapshot` 同一方式）。
  *
  * 载荷来自宿主的自动刷新管线，形状随版本演化；`atMs` 是判别字段：
  * 不是 number 时整包丢弃（返回 null = 状态卡片保留上一次的结果）。

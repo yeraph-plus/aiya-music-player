@@ -15,20 +15,18 @@ import { settingsZh, settingsEn } from './i18n/domains/settings';
 import { shellZh, shellEn } from './i18n/domains/shell';
 import { libraryZh, libraryEn } from './i18n/domains/library';
 import { liveZh, liveEn } from './i18n/domains/live';
-import { beetsZh, beetsEn } from './i18n/domains/beets';
 import { libZh, libEn } from './i18n/domains/lib';
 import { nowZh, nowEn } from './i18n/domains/now';
 import { eqZh, eqEn } from './i18n/domains/eq';
 import { stationZh, stationEn } from './i18n/domains/station';
 
-const zh = { ...coreZh, ...settingsZh, ...shellZh, ...libraryZh, ...liveZh, ...beetsZh, ...libZh, ...nowZh, ...eqZh, ...stationZh };
+const zh = { ...coreZh, ...settingsZh, ...shellZh, ...libraryZh, ...liveZh, ...libZh, ...nowZh, ...eqZh, ...stationZh };
 const en: Record<keyof typeof zh, string> = {
   ...coreEn,
   ...settingsEn,
   ...shellEn,
   ...libraryEn,
   ...liveEn,
-  ...beetsEn,
   ...libEn,
   ...nowEn,
   ...eqEn,

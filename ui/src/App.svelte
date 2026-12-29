@@ -21,7 +21,6 @@
   import AlbumView from './views/AlbumView.svelte';
   import ArtistView from './views/ArtistView.svelte';
   import BrowseView from './views/BrowseView.svelte';
-  import BeetsView from './views/BeetsView.svelte';
   import LibraryView from './views/LibraryView.svelte';
   import LiveView from './views/LiveView.svelte';
   import BroadcastView from './views/BroadcastView.svelte';
@@ -169,8 +168,6 @@
       {:else}
         <LiveView />
       {/if}
-    {:else if ui.page === 'beets'}
-      <BeetsView />
     {:else}
       <SettingsView />
     {/if}

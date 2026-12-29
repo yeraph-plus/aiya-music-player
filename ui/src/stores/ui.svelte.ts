@@ -1,9 +1,8 @@
-import type { BeetsStatus, Diagnostics } from '../lib/ipc';
-import type { BeetsPluginHealth, BeetsPluginSummary } from '../lib/ipc';
+import type { Diagnostics } from '../lib/ipc';
 import type { TrackSort } from '../lib/query';
 import type { AppSettings } from '../lib/settings';
 import { DEFAULT_SETTINGS } from '../lib/settings';
-import { ipc, events, type BeetsPluginItem, type DynamicJson } from '../lib/ipc';
+import { ipc, type DynamicJson } from '../lib/ipc';
 import { errorMessage } from '../lib/errors';
 import { devValidate, uiStateSchema, type UiState } from '../lib/ipc/schema';
 // 合并/迁移逻辑是纯函数（可单独验证），store 只负责在引导与写回时调它
@@ -15,7 +14,6 @@ import {
 } from '../lib/view';
 import { readLook } from '../lib/look';
 import { backendCaps } from '../lib/backend-caps';
-import { t } from '../lib/i18n.svelte';
 import { notify } from './notify.svelte';
 
 /**
@@ -24,7 +22,7 @@ import { notify } from './notify.svelte';
  *
  * 列表页为 `library` / `playlist` / `album` / `artist` / `search`，共用
  * `ListStore` 的查询与虚拟列表（见 `isListPage`）；`albums` / `artists` 是宫格
- * 浏览页，`album` / `artist` 是详情页，`nowPlaying` / `settings` / `beets` /
+ * 浏览页，`album` / `artist` 是详情页，`nowPlaying` / `settings` /
  * `live` / `broadcast` 各自独立成页。
  *
  * `playlist` 的参数是 `playlistId`；`album` / `artist` 的参数复用
@@ -34,7 +32,7 @@ import { notify } from './notify.svelte';
  * 共享同一存储位；两者不会同时可见（不同路由值），语义不冲突。
  *
  * 已退役的路由名由 `restore()` 换算，来源见该函数的 `RETIRED_PAGES`：
- * `recent` / `mostPlayed`、`tools`、`radio`
+ * `recent` / `mostPlayed`、`tools`、`radio`、`beets`
  */
 export type AppPage =
   | 'home'
@@ -47,7 +45,6 @@ export type AppPage =
   | 'search'
   | 'nowPlaying'
   | 'settings'
-  | 'beets'
   | 'live'
   | 'broadcast';
 
@@ -182,22 +179,6 @@ class UiStore {
   libraryTab = $state<'all' | 'recent' | 'added'>('all');
 
   /**
-   * Beets 页的子页：安装 / 分析 / 整理。未安装时后两个 tab 置灰
-   *
-   * 跨导航保留：整理页是长流程（选目录 → 联网匹配 → 逐张专辑挑候选），中途转到
-   * 曲库再返回时保持原 tab。
-   *
-   * 默认 `index`：已安装占多数。未安装时由壳在探测完成后翻到 `install`，见
-   * `beetsTabTouched`。
-   */
-  beetsTab = $state<'install' | 'index' | 'organize'>('index');
-  /**
-   * 用户是否手动切过整理库页的 tab。只有"探测到未安装则翻到安装页"这条规则读它：
-   * 手动选择之后自动翻页让位。
-   */
-  beetsTabTouched = false;
-
-  /**
    * 初始值不是纯 `DEFAULT_SETTINGS`：主题/密度先取 localStorage 镜像
    * （`lib/look.ts`）。否则 `main.ts` 已经把首帧设成浅色，这里却是深色，
    * `App` 的主题 effect 首次运行会把 `data-theme` 写回深色，等 bootstrap
@@ -207,7 +188,6 @@ class UiStore {
    */
   settings = $state<AppSettings>({ ...DEFAULT_SETTINGS, ...readLook() });
   diagnostics = $state<Diagnostics | null>(null);
-  beets = $state<BeetsStatus | null>(null);
 
   /**
    * 列表滚动位置。**普通字段不是 `$state`**：只用于持久化与"重载后恢复"，
@@ -280,11 +260,13 @@ class UiStore {
     // recent / mostPlayed：单页退役，语义并入曲库 tab
     // tools：扫描入库页并入设置页「曲库」组
     // radio：改名 live，页面语义整体更换
+    // beets：能力随外部工具集成解除而退役
     const RETIRED_PAGES: ReadonlyMap<string, AppPage> = new Map([
       ['recent', 'library'],
       ['mostPlayed', 'library'],
       ['tools', 'settings'],
       ['radio', 'live'],
+      ['beets', 'settings'],
     ]);
     const rawPage = data.page ? (RETIRED_PAGES.get(data.page) ?? data.page) : data.page;
 
@@ -314,7 +296,7 @@ class UiStore {
     this.queueOpen = false;
     this.eqOpen = false;
     this.scheduleUiSave();
-    // 进设置页要重拉诊断与 beets 状态：设置页的「关于」与「整理库」提示都读它。
+    // 进设置页要重拉诊断：设置页的「关于」读它。
     // 先置空再拉取，避免上一份陈旧诊断以"已加载"呈现。
     if (page === 'settings') {
       this.diagnostics = null;
@@ -472,168 +454,6 @@ class UiStore {
       console.warn('diagnostics failed:', errorMessage(e));
       this.diagnostics = null;
     }
-    void this.refreshBeets();
-  }
-
-  /**
-   * beets 环境探测（低频：设置页打开/手动刷新时；最坏 ~30s，必须容错）。
-   *
-   * 请求代次：探测期间再次打开设置页/手动刷新会并发第二条，慢的旧响应
-   * 晚到会把状态区盖回上一次的结果（"已检测"变回"未检测"）。只有最新
-   * 一次的响应允许落到 store 上（与 applySettings 同一模式）。
-   */
-  private beetsGeneration = 0;
-
-  async refreshBeets(): Promise<void> {
-    const generation = (this.beetsGeneration += 1);
-    this.beets = null;
-    try {
-      const status = await ipc.beets.status();
-      if (generation !== this.beetsGeneration) return;
-      this.beets = status;
-    } catch (e) {
-      // 失败保持 null（显示"未检测"），不打断设置页；日志留痕
-      console.warn('beets.status failed:', errorMessage(e));
-    }
-  }
-
-  /**
-   * beets 运行时安装状态。
-   *
-   * 放在 ui store 而不是组件里：进度来自事件流，而"组件不直接 listen"是
-   * 的硬约定（多个组件同时开时事件会被订阅多次）。
-   */
-  beetsInstall = $state<{ running: boolean; stage: string; message: string; error: string | null }>({
-    running: false,
-    stage: '',
-    message: '',
-    error: null,
-  });
-
-  /**
-   * 内嵌插件表：`[]` = 还没加载过。
-   *
-   * 内嵌表在二进制里，"还没装"的时候也能给用户看清单，离线也可用；
-   * 装没装、缺不缺依赖的三态由 `beets_status` 的 pluginHealth 另行给出。
-   */
-  beetsPlugins = $state<BeetsPluginItem[]>([]);
-  /**
-   * 卸载进度。与安装分开一个状态：两者终态事件不同
-   * （install 以 `finished` 收尾，uninstall 以 `done` 收尾），共用一个状态会在
-   * 「安装中」与「卸载中」之间互相覆盖。
-   */
-  beetsUninstall = $state<{ running: boolean; message: string; error: string | null }>({
-    running: false,
-    message: '',
-    error: null,
-  });
-
-  /** 订阅安装进度。只在 App 启动时调一次。 */
-  watchBeetsInstall(): () => void {
-    return events.beetsInstall((e) => {
-      const type = typeof e.type === 'string' ? e.type : '';
-      const stage = typeof e.stage === 'string' ? e.stage : '';
-      const message = typeof e.message === 'string' ? e.message : '';
-      if (type === 'finished') {
-        // 终态带 status：装没装成以 probe 为准，不以退出码为准
-        this.beetsInstall = { running: false, stage: 'done', message: '', error: null };
-        this.beetsUninstall = { ...this.beetsUninstall, running: false };
-        const status = readBeetsStatus(e.status);
-        if (status) this.beets = status;
-        return;
-      }
-      if (stage === 'uninstall') {
-        // 卸载与安装共用同一条事件流，只靠 stage 区分。
-        // `done` 是卸载的终态：带 removed / files / bytes / message。
-        if (type === 'error') {
-          this.beetsUninstall = { running: false, message: '', error: message || t('beets.uninstall.failed') };
-          return;
-        }
-        if (type === 'done') {
-          this.beetsUninstall = { running: false, message, error: null };
-          return;
-        }
-        this.beetsUninstall = { running: true, message, error: null };
-        return;
-      }
-      if (type === 'error') {
-        this.beetsInstall = {
-          running: false,
-          stage,
-          message,
-          error: message || t('beets.install.failed'),
-        };
-        return;
-      }
-      this.beetsInstall = { running: true, stage, message, error: null };
-    });
-  }
-
-  /**
-   * 安装/更新便携包（单轨）。
-   *
-   * `plugins` 是预置之外的启用清单：装完写进 settings，工具侧渲染 config 照它
-   * 启用。失败原因原样透传到按钮旁的文字（本机环境差异无法预判）。
-   */
-  async installBeets(plugins: string[] = []): Promise<void> {
-    this.beetsInstall = {
-      running: true,
-      stage: 'download',
-      message: t('beets.install.preparing'),
-      error: null,
-    };
-    try {
-      await ipc.beets.install(plugins);
-    } catch (e) {
-      this.beetsInstall = { running: false, stage: '', message: '', error: errorMessage(e) };
-    }
-  }
-
-  /**
-   * 换插件（操作桥）：spawn 包内解释器跑 `install --plugins <新> --previous <旧>`。
-   * pip 装/卸、外部工具补齐、配置同步全在脚本侧；进度与安装同通道。
-   */
-  async setBeetsPlugins(plugins: string[] = []): Promise<void> {
-    this.beetsInstall = {
-      running: true,
-      stage: 'pip',
-      message: t('beets.install.preparing'),
-      error: null,
-    };
-    try {
-      await ipc.beets.pluginsSet(plugins);
-    } catch (e) {
-      this.beetsInstall = { running: false, stage: '', message: '', error: errorMessage(e) };
-    }
-  }
-
-  /**
-   * 加载内嵌插件表（幂等：已经拿到就不重复取）。
-   *
-   * 只在安装页进入时调；失败不弹错——最坏情况是勾选清单为空，基础组件仍可安装。
-   */
-  async loadBeetsPlugins(): Promise<void> {
-    if (this.beetsPlugins.length > 0) return;
-    try {
-      this.beetsPlugins = await ipc.beets.pluginTable();
-    } catch (e) {
-      console.warn('beets.pluginTable failed:', errorMessage(e));
-    }
-  }
-
-  /**
-   * 卸载组件：只删安装目录，整理库与分析库不动。
-   *
-   * 进度走同一条 `beets:install` 事件流（`stage: uninstall`），终态后宿主会
-   * 补一条 `finished` 带新 status，所以这里不需要再手动刷一次。
-   */
-  async uninstallBeets(): Promise<void> {
-    this.beetsUninstall = { running: true, message: t('beets.uninstallRunning'), error: null };
-    try {
-      await ipc.beets.uninstall();
-    } catch (e) {
-      this.beetsUninstall = { running: false, message: '', error: errorMessage(e) };
-    }
   }
 
   /* 启动引导 */
@@ -661,94 +481,6 @@ class UiStore {
     this.restore(restored);
     return typeof restored.scrollTop === 'number' ? restored.scrollTop : 0;
   }
-}
-
-/**
- * 动态 JSON → `BeetsStatus`：逐字段 typeof 收口（与 `watchBeetsInstall` 同一方式）。
- *
- * 终态载荷来自 beets 工具的 stdout，宿主只透传不解释——工具版本不齐时缺字段是
- * 常态。`found` 是判别字段：它不是 boolean 时整包丢弃（返回 null = 保留探测期的
- * 旧状态，避免坏载荷使设置页显示为未检测）。
- */
-function readBeetsStatus(raw: unknown): BeetsStatus | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const o = raw as Record<string, unknown>;
-  if (typeof o.found !== 'boolean') return null;
-  const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
-  const bool = (v: unknown): boolean | null => (typeof v === 'boolean' ? v : null);
-  const num = (v: unknown): number | null => (typeof v === 'number' ? v : null);
-  const strArr = (v: unknown): string[] | null =>
-    Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : null;
-  return {
-    found: o.found,
-    interpreter: str(o.interpreter),
-    scriptPath: str(o.scriptPath),
-    entrySource: str(o.entrySource),
-    protocolVersion: num(o.protocolVersion),
-    beetsVersion: str(o.beetsVersion),
-    pythonVersion: str(o.pythonVersion),
-    libraryPath: str(o.libraryPath),
-    libraryExists: bool(o.libraryExists),
-    libraryDirectory: str(o.libraryDirectory),
-    plugins: strArr(o.plugins),
-    pluginHealth: readPluginHealth(o.pluginHealth),
-    pluginSummary: readPluginSummary(o.pluginSummary),
-    configDir: str(o.configDir),
-    dataHome: str(o.dataHome),
-    // v2：schemaMatched 是宿主算好的 boolean（缺字段 = 老工具，按不匹配处理）；
-    // 库锁三态与持有者原样透传
-    schemaMatched: o.schemaMatched === true,
-    libraryLock: str(o.libraryLock),
-    libraryLockHolder: str(o.libraryLockHolder),
-    errorCode: str(o.errorCode),
-    errorMessage: str(o.errorMessage),
-  };
-}
-
-/**
- * 动态 JSON → `BeetsPluginHealth[]`：逐条逐字段 typeof 收口。
- *
- * 列表里混进一条坏项就整条跳过，而不是让 `name: undefined` 混进卡片——
- * 渲染层拿到的是"每条都完整"的数组，不必再防缺字段。
- */
-function readPluginHealth(raw: unknown): BeetsPluginHealth[] | null {
-  if (!Array.isArray(raw)) return null;
-  return raw.flatMap((item): BeetsPluginHealth[] => {
-    if (!item || typeof item !== 'object') return [];
-    const h = item as Record<string, unknown>;
-    if (
-      typeof h.name !== 'string' ||
-      typeof h.state !== 'string' ||
-      typeof h.enabled !== 'boolean'
-    ) {
-      return [];
-    }
-    return [
-      {
-        name: h.name,
-        state: h.state,
-        enabled: h.enabled,
-        missing: Array.isArray(h.missing)
-          ? h.missing.filter((m): m is string => typeof m === 'string')
-          : [],
-        note: typeof h.note === 'string' ? h.note : '',
-      },
-    ];
-  });
-}
-
-/** 动态 JSON → `BeetsPluginSummary`：三个计数字段齐才收，缺一按没有处理 */
-function readPluginSummary(raw: unknown): BeetsPluginSummary | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const s = raw as Record<string, unknown>;
-  if (
-    typeof s.ready !== 'number' ||
-    typeof s.missingDeps !== 'number' ||
-    typeof s.unavailable !== 'number'
-  ) {
-    return null;
-  }
-  return { ready: s.ready, missingDeps: s.missingDeps, unavailable: s.unavailable };
 }
 
 export const ui = new UiStore();

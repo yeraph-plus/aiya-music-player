@@ -9,7 +9,7 @@
  * 派发表是**一对一**的：命令名与 Rust 侧 snake_case 完全一致
  * 漏一条就在预览里表现为"这个按钮报 internal"——比默默返回 undefined 好排查。
  */
-import type { ApplyDecision, DynamicJson, QueueInsertMode, ScanOptions, SelectionIdsQuery, TrackQueryInput } from '../client';
+import type { DynamicJson, QueueInsertMode, ScanOptions, SelectionIdsQuery, TrackQueryInput } from '../client';
 import type { AppSettings } from '../../settings';
 import type { ApiError, EqSettings, RepeatMode } from '../generated';
 import type { UiState } from '../schema';
@@ -21,7 +21,6 @@ export type MockCommands = Record<string, (args: Record<string, unknown>) => unk
 
 export interface MockOptions {
   failCommands?: string[];
-  beetsFound?: boolean;
   missingLocations?: number;
   liveStream?: string;
   seed?: MockSeed;
@@ -80,8 +79,6 @@ function dispatch(mock: MockBackend, cmd: string, a: Record<string, unknown>): u
       return mock.idsForSelection(a.request as SelectionIdsQuery);
     case 'library_remove_tracks':
       return mock.removeTracks(a.trackIds as string[]);
-    case 'tracks_resolve_paths':
-      return mock.resolvePaths(a.paths as string[]);
     case 'library_albums':
       return mock.libraryAlbums(a.search as string | undefined);
     case 'library_artists':
@@ -207,104 +204,10 @@ function dispatch(mock: MockBackend, cmd: string, a: Record<string, unknown>): u
     case 'player_get_eq':
       return mock.getEq();
 
-    /* beets */
-    case 'beets_status':
-      return {
-        // 预览环境默认**假装 beets 存在**：否则「曲库维护」四个按钮全是禁用态，事件流渲染在浏览器里永远走不到（e2e 只能断言空态）。真后端有没有 beets 由探测决定，这里纯粹是给 UI 演练用的桩。`?beets=absent` 把它翻成
-        // false，用来演练"没装"这条路径。下面那些版本字段在 found:false 时 UI 根本不读（未装态只渲染一行说明加两个安装按钮），所以保留原值；要连它们一起伪造反而会掩盖真契约差异。
-        found: mock.beetsFound,
-        interpreter: 'preview',
-        scriptPath: null,
-        entrySource: 'settings',
-        // 预览桩按"本机安装"演：装后状态卡的换插件/卸载分支靠它渲染
-        protocolVersion: 2,
-        beetsVersion: '2.14.1 (preview)',
-        pythonVersion: '3.14 (preview)',
-        libraryPath: 'D:/MUSIC_Player/test-music/.beets/library.db',
-        libraryExists: true,
-        libraryDirectory: 'D:/MUSIC_Player/test-music',
-        plugins: ['replaygain', 'lyrics', 'duplicates'],
-        // 三态自检：与真工具同形状（含"配置里开着但依赖没装"这一态）
-        pluginHealth: [
-          { name: 'replaygain', state: 'ready', enabled: true, missing: [], note: '响度归一化，需要 ffmpeg' },
-          { name: 'lyrics', state: 'missing_deps', enabled: true, missing: ['bs4'], note: '歌词抓取' },
-          { name: 'duplicates', state: 'ready', enabled: true, missing: [], note: '查找重复曲目' },
-        ],
-        pluginSummary: { ready: 2, missingDeps: 1, unavailable: 0 },
-        configDir: 'D:/MUSIC_Player/test-music/.beets',
-        dataHome: 'D:/MUSIC_Player/test-music/.aiya-beets',
-        // v2：schema 指纹比对结论 + 库锁三态（preview 桩恒"匹配且空闲"）
-        schemaMatched: true,
-        libraryLock: 'free',
-        libraryLockHolder: null,
-        errorCode: null,
-        errorMessage: null,
-      };
-    case 'beets_preview':
-      void (a.paths as string[] | undefined);
-      return mock.beetsPreview();
-    case 'beets_apply':
-      return mock.beetsApply((a.decisions as ApplyDecision[] | undefined) ?? []);
     // 自动刷新管线的诊断查询：预览环境没有真管线，回一份"从没跑过"。
     case 'refresh_state':
       return { intervalSecs: 30, focused: true, last: null };
-    case 'beets_cancel':
-      return { requested: false };
-    // beets 配置：inbox / 输出根 / 排除表
-    case 'beets_config_get':
-      return mock.beetsConfigGet();
-    case 'beets_set_inbox':
-      return mock.beetsSetInbox((a.path as string | null) ?? null);
-    case 'beets_set_target':
-      return mock.beetsSetTarget(String(a.path ?? ''));
-    case 'beets_open_inbox':
-      return null; // 浏览器里没有资源管理器
-    case 'beets_inbox_imported_add':
-      return mock.beetsInboxImportedAdd(a.paths as string[]);
-    // 安装/换插件同理：预览环境不装东西，但要把事件流的形状演一遍，
-    // 好让 UI 的进度/终态渲染在浏览器里也能验证。
-    case 'beets_install':
-      return mock.beetsInstall(Array.isArray(a.plugins) ? (a.plugins as string[]) : []);
-    case 'beets_plugins_set':
-      return mock.beetsPluginsSet(Array.isArray(a.plugins) ? (a.plugins as string[]) : []);
-    // 内嵌插件表与 Python 探测都不依赖已装组件，mock 里也要答得出
-    // （否则安装页的勾选清单在预览里永远是空的）
-    case 'beets_plugin_table':
-      return mock.beetsPluginTable();
-    case 'beets_uninstall':
-      return mock.beetsUninstall();
-    // 曲库维护四件套（事件流演练，见 MockBackend.beetsMaintenance）
-    case 'beets_adopt':
-      return mock.beetsMaintenance('adopt', false);
-    case 'beets_update':
-      return mock.beetsMaintenance('update', a.pretend === true);
-    case 'beets_duplicates':
-      return mock.beetsMaintenance('duplicates', false);
-    case 'beets_move':
-      return mock.beetsMaintenance('move', a.pretend === true);
-    case 'beets_reveal':
-      return { revealed: false, reason: '浏览器预览模式不可用' };
-    case 'beets_query':
-      return mock.beetsQuery({
-        limit: a.limit as number | undefined,
-        fields: a.fields as string[] | undefined,
-      });
-    case 'beets_fields':
-      return mock.beetsFields();
-
     /* 索引增强：只读预览 */
-    case 'enrichment_worklist':
-      return mock.enrichmentWorklist(a.source as string | undefined, a.includeEmpty === true);
-    case 'enrichment_query':
-      return mock.enrichmentQuery((a.query ?? {}) as { mood?: string; limit?: number });
-    case 'enrichment_gc':
-      // 预览库里没有关联表，所以永远是 0 行可清——但回执形状要真
-      return { removed: 0, keepDays: Number(a.keepDays ?? 30) };
-    case 'beets_enrich_start':
-      return mock.beetsEnrichStart();
-    case 'beets_index_import':
-      return mock.beetsIndexImport();
-
     default:
       throw mockError(cmd);
   }
@@ -320,7 +223,6 @@ export function installMock(
   options: MockOptions = {},
 ): () => void {
   const mock = new MockBackend(options.seed);
-  if (options.beetsFound !== undefined) mock.beetsFound = options.beetsFound;
   if (options.missingLocations !== undefined) mock.missingLocations = options.missingLocations;
   // 早于任何监听者：状态存在 `playerState` 里，`boot` 的 fetchState 会取到
   if (options.liveStream) mock.liveOpen(options.liveStream);

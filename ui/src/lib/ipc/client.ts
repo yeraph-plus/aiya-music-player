@@ -9,7 +9,7 @@
  * 浏览器预览时被 `lib/ipc/mock` 整体替换）—— 所以这个文件里没有任何
  * "是不是预览环境"的分支。
  *
- * 参数侧的约定：`query` / `settings` / `options` / `decisions`
+ * 参数侧的约定：`query` / `settings` / `options`
  * 这类复合对象在 Rust 侧收 `Json` 再手动解析，所以这里用结构类型而不是
  * 生成的 DTO —— 生成物只覆盖**返回值**。原因：参数反序列化失败发生在命令体
  * 之前，用强类型参数会让"参数不合法"变成 Tauri 自己的一句话 reject，
@@ -21,22 +21,12 @@ import type {
   AlbumPage,
   AppInfo,
   ArtistPage,
-  BeetsFieldCatalog,
-  BeetsPluginItem,
-  BeetsQueryPage,
-  BeetsConfig,
-  BeetsStatus,
-  CancelRequested,
   ChosenRoot,
   Diagnostics,
   DroppedItem,
-  EnrichmentGc,
-  EnrichmentMatch,
-  EnrichmentWorklist,
   EqSettings,
   HistoryCleared,
   HistoryStats,
-  JobStarted,
   LibraryRoots,
   LibraryStats,
   Lyrics,
@@ -117,16 +107,6 @@ export type QueueInsertMode = { mode: 'next' | 'end' };
  */
 export type ScanOptions = { roots?: string[] };
 
-/**
- * beets 应用决策。`candidate` 是预览结果**原样回传**的深层对象——
- * 宿主不解读它（sidecar 的事），所以这里是 `unknown` 而不是具体类型。
- */
-export type ApplyDecision = {
-  album: string;
-  action: 'apply' | 'apply_move' | 'apply_copy' | 'skip';
-  paths: string[];
-  candidate?: unknown;
-};
 
 /** 没有固定形状的载荷（设置/UI 状态）：由 zod 兜住，见 `schema.ts`。 */
 export type DynamicJson = Record<string, unknown>;
@@ -227,15 +207,7 @@ export const ipc = {
       call<string[]>('library_ids_for_selection', { request }),
     /** 从曲库移除（只删索引，不动磁盘文件） */
     removeTracks: (trackIds: string[]) => call<RemoveTracks>('library_remove_tracks', { trackIds }),
-    /**
-     * 一批文件路径 → 曲目 id（`null` = 曲库里没有这个文件）。
-     *
-     * 谁在用：beets 查询页。它读的是**另一个库**，那边只有路径、没有本应用的
-     * id（刻意不该有）。返回**同序等长**，好让界面按行标注"这首不在曲库"。
-     * 未命中不会造行——另一个库可能收录了还没扫描进曲库的文件。
-     */
-    resolvePaths: (paths: string[]) =>
-      call<(string | null)[]>('tracks_resolve_paths', { paths }),
+    
     /**
      * 专辑/艺人聚合浏览。只含**实际有曲目**的条目
      * 一次性返回前 500（后端 `FACET_LIMIT`），无游标；按名称排序。
@@ -379,176 +351,6 @@ export const ipc = {
     clear: () => call<HistoryCleared>('history_clear'),
   },
 
-  beets: {
-    /** 探测最多 ~30s（逐个候选解释器）；设置页打开时调一次即可 */
-    status: () => call<BeetsStatus>('beets_status'),
-    /** 只读预览：进度走 `beets:import`；没装 beets 得 `beetsMissing`。
-     *  已导入排除表（inbox 防重复）由宿主注入 options，UI 不用管 */
-    preview: (paths: string[]) => call<JobStarted>('beets_preview', { paths }),
-    /** resume（v2）：中断后续跑——重发同一批 decisions，sidecar 按断点跳过已完成的 */
-    apply: (decisions: ApplyDecision[], resume?: boolean) =>
-      call<JobStarted>('beets_apply', { decisions, resume: resume ?? false }),
-    cancel: () => call<CancelRequested>('beets_cancel'),
-    /** beets 配置快照：待整理目录 / 整理输出根 / 已导入记录数 */
-    config: () => call<BeetsConfig>('beets_config_get'),
-    /** 设置待整理目录（null = 清除）。与曲库目录重叠会被后端以 invalid_arg 拒绝 */
-    setInbox: (path: string | null) => call<BeetsConfig>('beets_set_inbox', { path }),
-    /** 勾选整理输出根（单选）：必须是曲库目录之一 */
-    setTarget: (path: string) => call<BeetsConfig>('beets_set_target', { path }),
-    /** 在资源管理器打开待整理目录（拖文件进去的入口） */
-    openInbox: () => call<null>('beets_open_inbox'),
-    /** 记录已成功导入的源路径（preview 排除表，FIFO 2000，幂等） */
-    inboxImportedAdd: (paths: string[]) =>
-      call<BeetsConfig>('beets_inbox_imported_add', { paths }),
-
-    /**
-     * 安装/更新便携包（单轨）。
-     *
-     * 播放器只做「下载 → 校验 → 展开 → 记入口 → 跑一次 status 验证」，成功判据是
-     * probe 的 `found`，**不是**退出码。立刻返回「已启动」，进度走
-     * `beets:install` 事件，最后一条是 `{type:"finished", status}`。
-     */
-    install: (plugins: string[] = []) => call<JobStarted>('beets_install', { plugins }),
-
-    /**
-     * 换插件（操作桥）：spawn 包内解释器跑 `install --plugins <新> --previous <旧>`，
-     * pip 装/卸、外部工具补齐、配置同步全在脚本侧。进度与安装同通道。
-     */
-    pluginsSet: (plugins: string[] = []) => call<JobStarted>('beets_plugins_set', { plugins }),
-
-    /**
-     * 内嵌插件表：**不需要装过组件**就能拿到的静态目录。
-     * 装没装、缺不缺依赖的三态看 `status()` 的 pluginHealth。
-     */
-    pluginTable: () => call<BeetsPluginItem[]>('beets_plugin_table'),
-
-    /**
-     * 卸载组件：只删安装目录（venv/套件/下载缓存），**不动**整理库与分析库。
-     * 进度与 `install` 共用 `beets:install` 事件流（最后一条是 `finished`）。
-     */
-    uninstall: () => call<JobStarted>('beets_uninstall'),
-
-    /*
-     * 曲库维护四件套
-     * 四条都是**异步**的：立刻返回「已启动」，进度/结果走 `beets:maintenance`。
-     */
-    /**
-     * 建 beets 库基线：把自有库**在线**曲目按现状登记进 beets 库
-     * （as-is 入库：不联网、不改标签、不移动文件）。
-     *
-     * `paths` 传空数组 = 宿主自己取全库路径（UI 永远这么传：上千条路径不必
-     * 经 IPC，而且"哪些行可播"是 DB 的事实）。跑完自动对齐读模型。
-     */
-    adopt: (paths: string[] = []) => call<JobStarted>('beets_adopt', { paths }),
-    /** 用文件标签刷新 beets 库。`pretend` = 只出 diff 预览，不写库。 */
-    update: (pretend: boolean) => call<JobStarted>('beets_update', { pretend }),
-    /** 按字段组查重（**只读**，应用内不删文件）。`keys` 空 = sidecar 默认 title+artist。 */
-    duplicates: (keys: string[] = []) => call<JobStarted>('beets_duplicates', { keys }),
-    /**
-     * 按 beets 的 path_formats 整理文件。`pretend` = 只出「从哪到哪」清单。
-     *
-     * `directory` 是**校验值**（传 `beets.libraryDirectory`）：sidecar 拿它跟
-     * config.yaml 的 directory 比对，不一致直接拒绝——库根只能有一处定义。
-     */
-    move: (directory: string, pretend: boolean) =>
-      call<JobStarted>('beets_move', { directory, pretend }),
-    /**
-     * 在文件管理器中定位一个绝对路径（查重结果的「定位」）。
-     * 与 `library.revealTrack` 的区别：查重结果来自 beets 库，可能还没进
-     * 自有库，没有 trackId 可用。
-     */
-    reveal: (path: string) => call<RevealResult>('beets_reveal', { path }),
-
-    /*
-     * 查询页：读 **beets 库**，产物是「存为歌单」
-     * 与 `enrichment.query` 的分工：这里查的是用户自己的 beets 库（字段取决于
-     * 他装了哪些插件），那边查的是索引增强的结论库（字段固定）。
-     */
-    /**
-     * 查一页。`limit` 缺省由工具侧决定（500）。
-     *
-     * 三种用法，互斥：
-     * - `{ raw: 'mood_happy:1' }` —— beets 自己的查询语法（逃生口）
-     * - `{ rules: [{ field, op, value }] }` —— 结构化，工具侧求值（范围查询可靠）
-     * - `{}` —— 全库
-     *
-     * `fields` 缺省是 `title/artist/album`；想显示 bpm 就自己加。
-     */
-    query: (filter: {
-      raw?: string;
-      rules?: { field: string; op: string; value?: unknown }[];
-      fields?: string[];
-      limit?: number;
-    } = {}) =>
-      call<BeetsQueryPage>('beets_query', {
-        raw: filter.raw ?? null,
-        rules: filter.rules ?? null,
-        fields: filter.fields ?? null,
-        limit: filter.limit ?? null,
-      }),
-    /** 字段清单（含插件写入的 flexible 键）+ 识别源三态。查询页的选择器数据源。 */
-    fields: () => call<BeetsFieldCatalog>('beets_fields'),
-
-    /**
-     * 只读入库：把 **`root`**（缺省＝曲库根）登记进索引家（不做分析）。
-     *
-     * 异步：进度走 `beets:index`（`progress` → `indexDone`）。
-     * 这是查询页的前置条件——索引库空着时任何筛选都是 0 命中。
-     *
-     * `root` 传落点子目录是给"整理完补索引"用的：整根重扫实测 82 s（96 批
-     * 进程启动开销），一个落点目录 1 s。宿主在 apply 结束时会自己补一次，
-     * UI 只在需要重扫某个特定目录时才传。
-     */
-    indexImport: (root?: string) =>
-      call<JobStarted>('beets_index_import', root ? { root } : {}),
-  },
-
-  /**
-   * 索引增强：beets 侧分析出的数值特征（bpm / 舞曲性 / 情绪）
-   * 落在宿主自己的关联表里，这里只读它，**不触发任何分析**。
-   *
-   * 没装组件时 `available=false`：历史结论照样能查，但没有新的可算——
-   * UI 按这一个布尔禁用「开始分析」，不必判断 `note`。
-   */
-  enrichment: {
-    /** 曲库索引卡数据源：计数 + 清单前 20 条。`includeEmpty` = 连上次跑空的也重算 */
-    worklist: (source?: string, includeEmpty?: boolean) =>
-      call<EnrichmentWorklist>('enrichment_worklist', {
-        source: source ?? null,
-        includeEmpty: includeEmpty ?? false,
-      }),
-    /**
-     * 起一次分析（异步）：立刻返回「已启动」，进度/结果走 `beets:enrich`。
-     *
-     * `force` 同时表达"连 empty 也重算"和 sidecar 侧的"清旧再补登"——
-     * 少了后半段，beets 会把已在库的文件直接跳过，插件根本不跑。
-     */
-    start: (source?: string, force?: boolean) =>
-      call<JobStarted>('beets_enrich_start', {
-        source: source ?? null,
-        force: force ?? false,
-      }),
-    /**
-     * 按维度查（曲库页/智能歌单）。全部参数可省 = 不限制。
-     *
-     * 返回的 `trackId` 可直接喂给 `player.playTrack` / 歌单接口。
-     */
-    query: (filter: {
-      source?: string;
-      mood?: string;
-      danceMin?: number;
-      danceMax?: number;
-      bpmMin?: number;
-      bpmMax?: number;
-      limit?: number;
-    } = {}) => call<EnrichmentMatch[]>('enrichment_query', { query: filter }),
-    /** 清理残留行（曲库里没有对应曲目且 N 天没更新过）。`keepDays` 缺省 30 */
-    gc: (source?: string, keepDays?: number) =>
-      call<EnrichmentGc>('enrichment_gc', {
-        source: source ?? null,
-        keepDays: keepDays ?? 30,
-      }),
-  },
 };
 
 // 「能不能重试」的判定收敛在 lib/errors.ts（错误呈现的唯一映射点，

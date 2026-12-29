@@ -7,7 +7,7 @@
     label: string;
     count?: number;
     title?: string;
-    /** 置灰失效：不可点（beets 未安装时的分析/整理） */
+    /** 置灰失效：不可点 */
     disabled?: boolean;
   }
 

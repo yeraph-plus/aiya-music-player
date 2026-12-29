@@ -237,8 +237,6 @@
           {@const watched = isWatched(root)}
           <li class="root-row" class:unwatched={!watched}>
             <span class="root-path" title={root}>{root}</span>
-            <!-- beets 相关设置不在本组件：曲库页只管理应用自身的索引库，
-                 beets 的 config.yaml 由「整理库」页独立维护 -->
             <!-- 监听开关在删除键左侧：状态指示离路径近，破坏性动作（删除）居行尾。
                  雷达即状态——监听中正常显色，停用变暗并叠斜划线（lucide 无
                  radar-off，划线是同图标上的 CSS 覆盖层，天然成套） -->

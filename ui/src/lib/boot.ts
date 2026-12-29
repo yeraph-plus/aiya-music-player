@@ -47,8 +47,6 @@ export function boot(options: { onState: (state: PlayerState) => void }): () => 
   // 否则"自动刷新后专辑封面不见了"这种偏差很难查。
   cleanups.push(scan.watchAutoRefresh());
 
-  // beets 运行时安装进度：低频事件，但只该订阅一次
-  cleanups.push(ui.watchBeetsInstall());
 
   // 下线了——那四条命令没有 UI 入口了，没有人触发就没有事件。哪天真要恢复
   // （比如做"按整理库重排文件"），订阅要跟着一起回来，否则界面上会永远转圈。

@@ -4,7 +4,7 @@
  * 与 mock 同一替换点（`setTransport`），零架构改动；差异只在两个方向：
  * - 命令 → `POST /ipc/{cmd}`，错误响应体是 ApiError 形状（reject 原样抛出，
  *   `client.ts` 的归一化不变）；
- * - 事件 → SSE `/events` 承载 scan/beets 通道；`player:state` 客户端自产——
+ * - 事件 → SSE `/events` 承载 scan 通道；`player:state` 客户端自产——
  *   命令响应快照为基座、元素时钟合帧 ~10Hz 广播。`spectrum:frame` 与
  *   `audio:mode` 空订阅（前者 W3，后者桌面专属）。
  *
@@ -415,7 +415,7 @@ export function installHttpTransport(): void {
       }
       // SSE 多路复用：全部事件通道共享一条 EventSource——浏览器
       // HTTP/1.1 每主机 6 连接上限，<audio> 的 Range 长连接还要占一条，
-      // 每通道各开会在 beets 页 + 设置页同开时挤占并发槽
+      // 每通道各开会挤占并发槽
       let set = sseChannels.get(event);
       if (!set) {
         set = new Set();

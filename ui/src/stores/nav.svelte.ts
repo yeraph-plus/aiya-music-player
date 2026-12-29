@@ -238,7 +238,7 @@ class NavStore {
     // 只有落在列表页才重拉列表：正在播放/设置页看不到列表，
     // 白跑一次查询还会把错误条带出来
     if (isListPage(s.page)) void list.reload({ restore: true });
-    // 设置页展示诊断/beets 状态（起共用一份数据；那页的「曲库」
+    // 设置页展示诊断状态（打开时补一次读取）
     if (s.page === 'settings') void ui.refreshDiagnostics();
     ui.scheduleUiSave();
   }

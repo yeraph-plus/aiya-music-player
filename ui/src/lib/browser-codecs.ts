@@ -6,8 +6,8 @@
  * Safari/Firefox 各有出入。探测用 `canPlayType`（不真解码，零开销），结果按
  * 容器名缓存——同一浏览器内的答案不会变。
  *
- * 数据源是行上的 `container`（lofty FileType 的 Debug 串，扫描即有、不依赖
- * beets）。三个口径上的克制：
+ * 数据源是行上的 `container`（lofty FileType 的 Debug 串，扫描即有）。
+ * 三个口径上的克制：
  * - 未登记的容器一律按可播处理——探测是给"已知解不了"打灰标，不给未知格式
  *   判死刑；已登记但浏览器普遍解不了的（Ape/WavPack/Mpc/Speex）显式列出；
  * - Mp4 容器按可播处理（AAC 是绝对主流），ALAC 藏在 Mp4 里列表层无法区分，

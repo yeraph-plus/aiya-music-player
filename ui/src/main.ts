@@ -19,8 +19,6 @@ let previewLook: Look | null = null;
  * 真宿主永不加载，也不会把 20KB 假数据塞进主 bundle。
  *
  * `?failCmd=library_list` 可注入一条命令失败，用来手验错误条渲染。
- * `?beets=absent` 让 `beets_status` 报"未安装"，用来演练 Beets 未安装的收拢形态
- * （e2e 用它守这条路径）。
  * `?missing=2` 让 `library_stats` 报出位置缺失，用来演练首页那条告警 →
  * 设置页曲库组的跳转（e2e 用它证明"跳过去确实落在了曲库组"）。
  */
@@ -56,7 +54,6 @@ if (!('__TAURI_INTERNALS__' in window)) {
     const uninstallMock = installMock({
       ...previewConfig,
       ...(failCmd ? { failCommands: [failCmd] } : {}),
-      ...(params.get('beets') === 'absent' ? { beetsFound: false } : {}),
       ...(Number.isFinite(missing) && missing > 0 ? { missingLocations: missing } : {}),
       // `?live=<url>`：启动即进"正在播一个直播流"，用来验播放条的直播三态
       // 这条渲染分支没有别的入口能稳定复现

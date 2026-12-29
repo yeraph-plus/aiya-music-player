@@ -799,117 +799,6 @@
   gap: 8px;
 }
 
-/* beets 工具区：状态摘要 + 两条安装轨道。
-   为什么不再是一行 flex：装上之后要显示入口来源 / 库根 / 数据根 / 插件三态，
-   一行挤不下；未装时又要并排放两个安装按钮，所以容器改成块 + 内部各行自己排。 */
-.beets-tool-block {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-}
-
-.beets-tool-head {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.beets-tool-head .dim {
-  font-size: var(--fs-sm);
-}
-
-.beets-tool-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
-
-.beets-tool-meta b {
-  font-weight: 500;
-  color: var(--text-1);
-}
-
-/* v2：库锁占用徽标（held 时显示持有者；只提示不阻断——单写者由会话槽保证） */
-.beets-tool-meta .lock-badge {
-  border: 1px solid var(--warn, var(--danger));
-  color: var(--warn, var(--danger));
-  border-radius: var(--radius-pill);
-  padding: 0 8px;
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
-
-/* v2：契约指纹比对失败的警告条（schemaMatched=false 时整理段整体停用） */
-.schema-warning {
-  border: 1px solid var(--danger);
-  border-radius: 6px;
-  padding: 8px 10px;
-  font-size: var(--fs-base);
-  color: var(--text-1);
-  line-height: 1.6;
-}
-
-.beets-tool-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.beets-tool-actions .dim {
-  font-size: var(--fs-sm);
-}
-
-.beets-plugins {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
-
-.beets-plugins ul {
-  margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.beets-plugins li b {
-  font-weight: 500;
-  color: var(--text-1);
-}
-
-.task-status {
-  padding: 12px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  font-size: var(--fs-base);
-}
-
-.task-status.task-idle {
-  color: var(--text-3);
-}
-
-.task-status-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-weight: 500;
-}
-
 .task-name {
   display: inline-flex;
   align-items: center;
@@ -931,34 +820,10 @@
   }
 }
 
-/* 导入面板在整理库段里不再是右侧栏形态 */
-.beets-section .side-panel {
-  grid-row: auto;
-  grid-column: auto;
-  border: 1px solid var(--line);
-  border-left: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  backdrop-filter: none;
-  background: var(--surface-2);
-}
-
 /* 扫描入库页：曲库段 / 整理库段 /
    折叠区本轮信息架构整理：这一页按"数据对象"分两组（曲库、整理库），诊断收进折叠。样式与上面同源（surface-2 + 1px 边框 + 12px 圆角），不引入新视觉语言。 */
 
-.beets-section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 /* 折叠区：整理库的维护四件套。默认收起——不是每天要看的东西，
-   展开才占视觉重量。（原「高级与诊断」折叠区已整体迁去设置页「关于」tab） */
-.maint-fold {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-}
-
 .maint-fold > summary {
   display: flex;
   align-items: center;

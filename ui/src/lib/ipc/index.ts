@@ -25,8 +25,6 @@ export type {
   QueueInsertMode,
   /** 扫描选项 */
   ScanOptions,
-  /** beets 应用决策（`candidate` 原样回传，宿主不解读） */
-  ApplyDecision,
   /** 没有固定形状的载荷（设置 / UiState） */
   DynamicJson,
 } from './client';
