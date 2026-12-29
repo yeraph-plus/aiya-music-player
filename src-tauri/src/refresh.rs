@@ -104,17 +104,6 @@ enum Fail {
     Failed(String),
 }
 
-/// 起一个线程跑一次刷新（不阻塞调用方）。
-pub fn spawn(app: &tauri::AppHandle, params: Arc<RefreshParams>, trigger: Trigger) {
-    let app = app.clone();
-    let name = format!("library-refresh-{}", trigger.as_str());
-    if let Err(e) = std::thread::Builder::new().name(name).spawn(move || {
-        run(&app, &params, trigger);
-    }) {
-        tracing::warn!(%e, trigger = trigger.as_str(), "起刷新线程失败");
-    }
-}
-
 /// 一次完整刷新（同步执行到结束）。
 pub fn run(app: &tauri::AppHandle, params: &RefreshParams, trigger: Trigger) {
     let started = Instant::now();

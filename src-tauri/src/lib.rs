@@ -212,7 +212,6 @@ pub fn run() {
                 engine: Mutex::new(engine),
                 scanning,
                 scan_cancel,
-                refresh: Arc::clone(&refresh_params),
                 last_refresh: Mutex::new(None),
                 refresh_wake: Mutex::new(None),
                 last_persist_ms: std::sync::atomic::AtomicU64::new(0),

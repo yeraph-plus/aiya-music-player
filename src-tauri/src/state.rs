@@ -60,9 +60,6 @@ pub struct AppState {
     pub(crate) scanning: Arc<AtomicBool>,
     /// 扫描取消请求（library_scan_cancel 置位，扫描循环轮询后自行收尾）
     pub(crate) scan_cancel: Arc<AtomicBool>,
-    /// 刷新管线的依赖（C7：单写者）。`Arc` 是因为它要跨线程（定时器、会话
-    /// 收尾回调）共享同一份互斥标志——各拷一份就等于各自为政地写同一个 DB。
-    pub(crate) refresh: Arc<refresh::RefreshParams>,
     /// 最近一次刷新结果（诊断区读）
     pub(crate) last_refresh: Mutex<Option<dto::RefreshSnapshot>>,
     /// 叫醒定时线程的把手（窗口聚焦 / 设置变更）
