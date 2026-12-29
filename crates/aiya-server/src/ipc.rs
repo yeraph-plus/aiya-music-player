@@ -219,14 +219,6 @@ where
 
 /* ---- 调度主体 ---- */
 
-async fn dispatch(
-    st: &std::sync::Arc<ServerState>,
-    cmd: &str,
-    a: &Value,
-    accept_language: Option<&str>,
-) -> Result<Value, ApiError> {
-    match cmd {
-        /* ---- app ---- */
         "app_info" => ok(json!({
             "dataDir": st.db_path.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
         })),
@@ -302,11 +294,6 @@ async fn dispatch(
             "recentErrors": serde_json::to_value(aiya_dto::recent_errors()).unwrap_or(json!([])),
             "mediaKeys": null,
         })),
-
-        }
-        }
-
-        /* ---- library ---- */
         "library_list" => {
             let q: aiya_data::TrackWindowQuery =
                 serde_json::from_value(a.get("query").cloned().unwrap_or(json!({})))
@@ -582,9 +569,6 @@ async fn dispatch(
             .map_err(ApiError::from)?;
             to_value(ids)
         }
-        }
-
-        /* ---- playlist ---- */
         "playlist_list" => {
             let v = db_lock(st)
                 .send(|conn| playlist_list_all(conn))
@@ -745,8 +729,6 @@ async fn dispatch(
                 playlist_summary_by_id(conn, &id).map_err(aiya_data::DbError::Sql)
             })
         }
-
-        /* ---- lyrics / history ---- */
         "lyrics_get" => {
             let track_id = s_arg(a, "trackId").unwrap_or_default();
             let out = blocking({
@@ -789,8 +771,6 @@ async fn dispatch(
                 .map_err(ApiError::from)?;
             ok(json!({"cleared": true}))
         }
-
-        /* ---- player ---- */
         "player_state" => to_value(player_lock(st).state()),
         "player_queue" => to_value(player_lock(st).queue_snapshot()),
         "player_play_tracks" => {
@@ -990,7 +970,6 @@ async fn dispatch(
             }
             to_value(crate::state::drive(st))
         }
-
         "live_open" => {
             let url = s_arg(a, "url").unwrap_or_default().trim().to_string();
             let parsed = url::Url::parse(&url).ok();
@@ -1110,7 +1089,6 @@ async fn dispatch(
             }
             to_value(crate::state::drive(st))
         }
-        /* ---- W3：扫描管线 ---- */
         "refresh_state" => {
             let interval_secs = {
                 let v = crate::state::settings_lock(st)
@@ -1199,8 +1177,6 @@ async fn dispatch(
             crate::scan::spawn_scan(st, "action");
             ok(json!({ "roots": cleaned, "paused": paused_cleaned }))
         }
-        }
-        /* ---- station（DB 频道面） ---- */
         "station_list" => {
             let rows: Vec<aiya_data::station::StationRow> = db_lock(st)
                 .send(|conn| aiya_data::station::list_stations(conn))
@@ -1379,11 +1355,7 @@ async fn dispatch(
                     .map_err(ApiError::internal)?,
             )
         }
-        }
-        }
         other => Err(ApiError::not_found(format!("no route for {other}"))),
-    }
-}
 
 /* ---- 小工具 ---- */
 

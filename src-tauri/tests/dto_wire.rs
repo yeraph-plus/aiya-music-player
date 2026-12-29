@@ -461,7 +461,6 @@ fn small_result_dtos_keep_their_exact_keys() {
     let removed =
         serde_json::to_value(aiya_lib::dto::library::RemoveTracks { removed: 3 }).unwrap();
     assert!(removed["removed"].is_number());
-
 }
 
 /// "最近错误"表的 wire 形状。

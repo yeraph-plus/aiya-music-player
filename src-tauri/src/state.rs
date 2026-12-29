@@ -94,7 +94,6 @@ pub struct AppState {
     /// 这类开关每拍都要读。走 DB 就是每拍一次跨线程往返（DB 单 worker 串行），
     /// 泵会被自己的读库拖慢。启动时灌一次，`app_set_settings` 写入时同步。
     pub(crate) settings: Mutex<Value>,
-
 }
 
 /// 保留天数 → 裁剪下限（纯计算，可测）。`None` = 永久保留。

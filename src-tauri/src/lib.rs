@@ -22,9 +22,9 @@ use tauri::{Emitter, Manager};
 mod app_id;
 mod drop;
 pub use aiya_dto as dto;
-mod proc;
 mod logging;
 mod paths;
+mod proc;
 mod pump;
 mod refresh;
 mod sidecar;
@@ -49,8 +49,7 @@ use commands::player::{
 };
 use setting::{detect_system_language, setting_get, setting_set, DEFAULT_SETTINGS};
 use state::{
-    default_artwork_dir, default_db_path, fatal_dialog, now_ms_u64, AppState,
-    AudioStateSnapshot,
+    default_artwork_dir, default_db_path, fatal_dialog, now_ms_u64, AppState, AudioStateSnapshot,
 };
 
 /// 便携版环境准备（`main` 在建任何窗口之前调用，见 `paths::prepare_portable_env`）。
