@@ -47,7 +47,7 @@
     "copyright": "GPL-3.0-or-later",
     "category": "Music",
     "shortDescription": "本地音乐播放器（Tauri + 原生 WASAPI 引擎）",
-    "longDescription": "AIYA Music 是本地优先的桌面音乐播放器：原生 WASAPI 输出、Symphonia 解码、内建频谱与 EQ 链路，beets 负责标签写入与库对齐。",
+    "longDescription": "AIYA Music 是本地优先的桌面音乐播放器：原生 WASAPI 输出、Symphonia 解码、内建频谱与 EQ 链路。",
     "windows": {
       "nsis": {
         "installMode": "currentUser",

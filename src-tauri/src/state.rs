@@ -1,13 +1,12 @@
-//! 桌面壳的应用状态：`AppState`、BeetsHost 实现与跨域共享常量。
+//! 桌面壳的应用状态：`AppState` 与跨域共享常量。
 //!
 //! 命令面本体在 `commands/` 各域文件，`lib.rs` 只留装配面（builder /
 //! generate_handler / 事件泵）；领域业务在 crates/。
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::AppHandle;
 
-use crate::beets;
 use crate::dto;
 use crate::{paths, refresh, sidecar, smtc, tray};
 use serde_json::Value;
@@ -57,14 +56,14 @@ pub struct AppState {
     pub(crate) player: Mutex<aiya_player::PlayerActor>,
     /// 音频 sidecar（C3：独立进程 + 命名管道，崩溃隔离）
     pub(crate) engine: Mutex<sidecar::SidecarHandle>,
-    /// 扫描互斥标志；Arc 是为了 beets apply 完成后的 reader 线程也能取到
+    /// 扫描互斥标志；Arc 是为了扫描线程与命令面共享同一份标志
     pub(crate) scanning: Arc<AtomicBool>,
     /// 扫描取消请求（library_scan_cancel 置位，扫描循环轮询后自行收尾）
     pub(crate) scan_cancel: Arc<AtomicBool>,
     /// 刷新管线的依赖（C7：单写者）。`Arc` 是因为它要跨线程（定时器、会话
     /// 收尾回调）共享同一份互斥标志——各拷一份就等于各自为政地写同一个 DB。
     pub(crate) refresh: Arc<refresh::RefreshParams>,
-    /// 最近一次刷新结果（诊断区读；也用来判断"上次 beets 段失败了没"）
+    /// 最近一次刷新结果（诊断区读）
     pub(crate) last_refresh: Mutex<Option<dto::RefreshSnapshot>>,
     /// 叫醒定时线程的把手（窗口聚焦 / 设置变更）
     pub(crate) refresh_wake: Mutex<Option<std::sync::mpsc::SyncSender<refresh::Wake>>>,
@@ -95,17 +94,7 @@ pub struct AppState {
     /// 这类开关每拍都要读。走 DB 就是每拍一次跨线程往返（DB 单 worker 串行），
     /// 泵会被自己的读库拖慢。启动时灌一次，`app_set_settings` 写入时同步。
     pub(crate) settings: Mutex<Value>,
-    /// 正在运行的 beets 安装子进程句柄（安装线程存入，
-    /// `RunEvent::Exit` 收尾处 kill+wait——安装器可能卡在 pip 阶段好几分钟，
-    /// 不能让它在主进程退出后变孤儿）。
-    /// 安装登记表（host-core）：子进程回收槽 + 占位互斥
-    pub(crate) beets_install: std::sync::Arc<aiya_host_core::InstallRegistry>,
-    /// beets 模块自有的结论库（`{beets-index}/enrich.db`）。
-    ///
-    /// 懒打开：绝大多数用户从不点"分析"，为一个可能永不使用的 SQLite 文件
-    /// 在启动路径上做一次 IO 不划算。失败不缓存（`OnceLock` 存不进错误），
-    /// 下次调用再试——这个文件的失败原因基本只有权限/磁盘满，重试无副作用。
-    pub(crate) enrich_store: std::sync::OnceLock<std::sync::Arc<aiya_beets_store::Store>>,
+
 }
 
 /// 保留天数 → 裁剪下限（纯计算，可测）。`None` = 永久保留。
@@ -121,118 +110,11 @@ fn history_cutoff_days(days: i64, now_secs: i64) -> Option<i64> {
     Some(now_secs - days.clamp(1, MAX_HISTORY_DAYS).saturating_mul(86_400))
 }
 
-/// beets/enrichment 编排的桌面宿主环境：Tauri 事件出口 + paths + AppState。
-struct TauriBeetsHost {
-    app: tauri::AppHandle,
-    registry: std::sync::Arc<aiya_host_core::InstallRegistry>,
-}
-
-impl aiya_host_core::BeetsHost for TauriBeetsHost {
-    fn emit(&self, channel: &'static str, payload: serde_json::Value) {
-        let _ = self.app.emit(channel, payload);
-    }
-    fn data_root(&self) -> PathBuf {
-        crate::paths::data_root(&self.app)
-    }
-    fn library_roots(&self) -> Option<Vec<String>> {
-        self.app.try_state::<AppState>().and_then(|st| {
-            st.db()
-                .send(|conn| Ok(aiya_host_core::read_roots(conn)))
-                .ok()
-        })
-    }
-    fn online_files(&self) -> Option<Vec<aiya_data::repo::FileFact>> {
-        self.app.try_state::<AppState>().and_then(|st| {
-            st.db()
-                .send(|conn| aiya_data::repo::online_files(conn))
-                .ok()
-        })
-    }
-    fn track_ids_by_paths(
-        &self,
-        paths: &[String],
-    ) -> Option<std::collections::HashMap<String, String>> {
-        let paths = paths.to_vec();
-        self.app.try_state::<AppState>().and_then(|st| {
-            st.db()
-                .send(move |conn| aiya_data::repo::track_ids_by_paths(conn, &paths))
-                .ok()
-        })
-    }
-    fn setting_str(&self, key: &str) -> Option<String> {
-        self.app
-            .try_state::<AppState>()
-            .and_then(|st| st.setting_str(key))
-    }
-    fn install_registry(&self) -> &aiya_host_core::InstallRegistry {
-        &self.registry
-    }
-    fn try_set_installing(&self) -> bool {
-        self.app
-            .state::<AppState>()
-            .beets_install
-            .installing
-            .compare_exchange(
-                false,
-                true,
-                std::sync::atomic::Ordering::SeqCst,
-                std::sync::atomic::Ordering::SeqCst,
-            )
-            .is_ok()
-    }
-    fn enrich_store(&self) -> Result<std::sync::Arc<aiya_beets_store::Store>, String> {
-        let state = self.app.state::<AppState>();
-        state.enrich_store(&self.app)
-    }
-    fn kick_library_refresh(&self) {
-        let state = self.app.state::<AppState>();
-        crate::refresh::spawn(
-            &self.app,
-            state.refresh.clone(),
-            crate::refresh::Trigger::Action,
-        );
-    }
-}
-
-/// 一次性宿主句柄（Arc<dyn BeetsHost>，长任务线程要独立持有）。
-pub(crate) fn beets_host(app: &tauri::AppHandle) -> std::sync::Arc<dyn aiya_host_core::BeetsHost> {
-    let registry = app.state::<AppState>().beets_install.clone();
-    std::sync::Arc::new(TauriBeetsHost {
-        app: app.clone(),
-        registry,
-    })
-}
-
 impl AppState {
     pub(crate) fn db(&self) -> std::sync::MutexGuard<'_, aiya_data::DbHandle> {
         self.db
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    /// beets 模块的结论库（懒打开、进程内单例）。
-    ///
-    /// 它不是应用数据：文件在 `{beets-index}` 下，schema 由 `aiya-beets-store`
-    /// 自己建，应用库的迁移序列里没有它。放 `AppState` 只是因为它需要一个
-    /// 进程内生命周期，而不是因为它属于应用。
-    pub(crate) fn enrich_store(
-        &self,
-        app: &tauri::AppHandle,
-    ) -> Result<std::sync::Arc<aiya_beets_store::Store>, String> {
-        if let Some(s) = self.enrich_store.get() {
-            return Ok(std::sync::Arc::clone(s));
-        }
-        let path = beets::enrich_db(&*beets_host(app));
-        let store = std::sync::Arc::new(
-            aiya_beets_store::Store::open(&path).map_err(|e| format!("{}: {e}", path.display()))?,
-        );
-        // 竞态下别人可能先 set 成功；以已存进去的那个为准，本地这份直接丢。
-        let _ = self.enrich_store.set(std::sync::Arc::clone(&store));
-        Ok(self
-            .enrich_store
-            .get()
-            .map(std::sync::Arc::clone)
-            .unwrap_or(store))
     }
 
     /// 读设置缓存里的布尔项（缓存未初始化时按 default）。

@@ -182,7 +182,7 @@ impl PlayerActor {
 
     /// ReplayGain 线性增益倍数。关闭 / 曲目无 `gain_db` 时为 1.0。
     ///
-    /// 限幅 ±12 dB：beets 的 `rg_track_gain` 来自标签，坏标签能写出 −40 dB
+    /// 限幅 ±12 dB：`gain_db` 来自标签，坏标签能写出 −40 dB
     /// 这种值，直接乘会把声音"搞没"。上限 +12 dB 实际还会被引擎的音量
     /// 上限（1.0）夹住——我们不承诺"响度拉平"，只承诺"按标签补偿"。
     pub fn norm_factor(&self) -> f32 {

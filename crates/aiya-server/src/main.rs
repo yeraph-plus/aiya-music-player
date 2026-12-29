@@ -3,9 +3,7 @@
 // server 只做字节级 IO；装载意图经 `state.token` 变化下发到客户端引擎。
 
 mod auth;
-mod enrich;
 mod events;
-mod host;
 mod ipc;
 mod media;
 mod program;
@@ -64,16 +62,13 @@ async fn main() {
         events: events::EventBus::new(),
         scan: scan::ScanCtl::new(),
         station: station::StationCtl::new(),
-        beets_install: std::sync::Arc::new(aiya_host_core::InstallRegistry::new()),
         last_played: Mutex::new((0, String::new(), 0)),
         last_persist_ms: std::sync::atomic::AtomicU64::new(0),
         db: Mutex::new(db),
         db_path: db_path.clone(),
         artwork_dir: data_root.join("cache").join("artwork"),
-        beets_index_dir: data_root.join("beets-index"),
         player: Mutex::new(aiya_player::PlayerActor::new()),
         settings: Mutex::new(settings),
-        enrich_store: std::sync::OnceLock::new(),
     });
     for dir in [
         st.artwork_dir.join("originals"),
@@ -178,7 +173,7 @@ async fn main() {
 }
 
 /// SSE：连接建立即推最近一次扫描快照（不逐帧重放），此后订阅事件总线——
-/// scan:progress + beets×5 的生产者在命令与后台线程里。player:state /
+/// scan:progress 的生产者在命令与后台线程里。player:state /
 /// spectrum:frame 不上 SSE：进度时钟在浏览器，快照由客户端合成。
 async fn events_sse(
     State(st): State<Arc<ServerState>>,
@@ -208,7 +203,7 @@ async fn events_sse(
         };
         let _ = tx
             .send(Ok(axum::response::sse::Event::default()
-                .event("beets:import")
+                .event("library:refreshed")
                 .data(initial.to_string())))
             .await;
     }

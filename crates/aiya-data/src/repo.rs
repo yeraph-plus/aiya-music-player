@@ -17,58 +17,12 @@ use crate::smart::to_sql_value;
 
 type Binder = Box<dyn Fn(&mut Vec<Box<dyn ToSql>>) + Send>;
 
-/* 文件事实（只读，供外部工具取快照） */
-
-/// 一个在线曲目在磁盘上的身份：路径 + 两条失效判据。
-///
-/// `path_lower` 用曲库自己的归一化结果，不让调用方再推导一遍——两份实现
-/// 迟早漂移，症状是"同一个文件被当成两个"。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FileFact {
-    pub path: String,
-    pub path_lower: String,
-    pub size_bytes: i64,
-    pub mtime: i64,
-}
-
-/// 全部在线曲目的文件事实，按 `path_lower` 排序。
-///
-/// **只读、无副作用**。它存在的唯一理由：外部工具（beets 模块的索引增强）
-/// 需要知道"曲库里有哪些文件、上次见过的 size/mtime 是多少"，而"什么算
-/// 在线曲目"是曲库的规则，不该由工具自己拼 SQL。方向是单向的——曲库提供
-/// 事实，工具消费；曲库不知道谁在消费。
-pub fn online_files(conn: &Connection) -> DbResult<Vec<FileFact>> {
-    let mut stmt = conn.prepare(
-        "SELECT path, path_lower, size_bytes, mtime FROM tracks
-         WHERE availability = 'online' ORDER BY path_lower",
-    )?;
-    let rows = stmt.query_map([], |r| {
-        Ok(FileFact {
-            path: r.get(0)?,
-            path_lower: r.get(1)?,
-            size_bytes: r.get(2)?,
-            mtime: r.get(3)?,
-        })
-    })?;
-    Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
-}
-
-/// 在线路径（顺序同上）。
-pub fn online_paths(conn: &Connection) -> DbResult<Vec<String>> {
-    Ok(online_files(conn)?.into_iter().map(|f| f.path).collect())
-}
-
 /// 路径 → `tracks.path_lower` 这一列的键。
 ///
 /// 区分大小写（列名是 0001 基线的历史遗留，存的是归一化键而非小写串）。
 /// 唯一的归一步骤在 Windows：`/` 统一成 `\`——正反斜杠是同一个文件，字符串
 /// 却不等。unix 上反斜杠是合法文件名字符，不做任何变换；`A.flac` 与
 /// `a.flac` 在大小写敏感的文件系统上是两个文件，键必须可区分。
-///
-/// **与外部工具自己的归一化必须同口径**：`aiya-beets-store` 有一份
-/// `path_key`，它写结论库的行键，这边拿行键回曲库换 `track_id`。两份实现
-/// 漂移的症状不是报错，而是"增强结果一条都对不上曲目"——所以 `beets.rs`
-/// 里有一条测试拿同一批样本比对两边（不靠代码依赖，靠断言锁）。
 ///
 /// 大小写不同的输入要命中同一行，走 [`path_key_folded`] 的对账折叠层，
 /// 不在本函数里折叠——web 分支的对账口径在这里之外另行决策。
@@ -82,7 +36,7 @@ pub fn path_key(raw: &str) -> String {
 
 /// 对账匹配键：`path_key` 之上的折叠层，匹配时的两侧都经它折叠。
 ///
-/// Windows 文件系统大小写不敏感：外部工具回传的路径大小写与曲库落库时
+/// Windows 文件系统大小写不敏感：调用方回传的路径大小写与曲库落库时
 /// 可能不同，折叠后才能对上。unix 文件系统大小写敏感，折叠会把两个真实
 /// 存在的文件混成一个键——原样匹配。全仓唯一的折叠出口；web 分支的对账
 /// 口径要单独定，改这里或其调用方分叉，不动 [`path_key`]。
@@ -97,7 +51,7 @@ fn path_key_folded(key: &str) -> String {
 
 /// `path_lower → track_id` 批量反查。
 ///
-/// 给"外部工具拿着自己那套键回来要 id"用（结论库只存 path_lower）。也接受
+/// 给"调用方拿着自己那套键回来要 id"用。也接受
 /// 未归一的原始路径：入口处会走一遍 [`path_key`]，重复归一幂等。这样调用方
 /// 不必知道"要不要先归一"——那把知识只该有一处。
 ///
@@ -129,11 +83,10 @@ pub fn track_ids_by_paths(
 /// 把一批**文件路径**逐条解析成曲目 id（`None` = 曲库里没有这个文件）。
 ///
 /// 返回结果与输入**同序等长**——调用方要的是"这一行对应哪首曲目"，不是
-/// 一份集合。外部工具（beets 查询页）手里只有路径：它读的是另一个库，那边
-/// 没有本应用的 `track_id`，而且刻意不该有（两个库的身份不该互相泄漏）。
-/// 翻译放在这里一次做完，调用方不必各自实现大小写/分隔符归一。
+/// 一份集合。调用方手里只有文件路径（拖放进来的文件），翻译放在这里一次
+/// 做完，调用方不必各自实现大小写/分隔符归一。
 ///
-/// 没命中的路径**绝不造行**：另一个库可能收录了还没扫描进曲库的文件，
+/// 没命中的路径**绝不造行**：文件可能还没扫描进曲库，
 /// 为它们编一条假曲目，歌单点开就是"文件缺失"。调用方拿到 `None` 就知道
 /// 该怎么如实显示（标灰、不计入）。
 pub fn resolve_paths_aligned(conn: &Connection, paths: &[String]) -> DbResult<Vec<Option<String>>> {
@@ -1403,7 +1356,7 @@ mod tests {
     /// 「存为歌单」的前置判断：每条路径是否在曲库里，答案要**同序等长**。
     ///
     /// 这条测试守的是两件容易被无意"优化"掉的事：
-    /// 1. 没命中的路径返回 `None`，**不造行**（另一个库可能有还没扫描进来的文件）；
+    /// 1. 没命中的路径返回 `None`，**不造行**（可能有还没扫描进来的文件）；
     /// 2. 结果顺序 = 输入顺序（界面按行标灰，错位就等于标错了歌）。
     #[test]
     fn resolve_paths_aligned_keeps_order_and_marks_misses() {

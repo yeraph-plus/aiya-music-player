@@ -22,8 +22,7 @@ use tauri::{Emitter, Manager};
 mod app_id;
 mod drop;
 pub use aiya_dto as dto;
-pub use aiya_host_core::proc;
-pub use aiya_host_core::{beets, enrichment};
+mod proc;
 mod logging;
 mod paths;
 mod pump;
@@ -42,7 +41,6 @@ mod state;
 // run() 与事件泵用到的跨域项（命令面本体经 generate_handler 的模块路径引用）。
 use artwork::artwork_protocol;
 use commands::app::apply_scale_policy;
-use commands::beets::setting_str_value;
 use commands::library::record_history;
 use commands::player::{
     apply_engine_intents, build_queue_refs, emit_player_state, engine_send,
@@ -51,7 +49,7 @@ use commands::player::{
 };
 use setting::{detect_system_language, setting_get, setting_set, DEFAULT_SETTINGS};
 use state::{
-    beets_host, default_artwork_dir, default_db_path, fatal_dialog, now_ms_u64, AppState,
+    default_artwork_dir, default_db_path, fatal_dialog, now_ms_u64, AppState,
     AudioStateSnapshot,
 };
 
@@ -226,54 +224,10 @@ pub fn run() {
                 tray_background: AtomicBool::new(tray_background),
                 audio_state: Mutex::new(AudioStateSnapshot::default()),
                 settings: Mutex::new(settings0),
-                beets_install: std::sync::Arc::new(aiya_host_core::InstallRegistry::new()),
-                enrich_store: std::sync::OnceLock::new(),
             });
 
             // 「禁用系统缩放」开机对齐：窗口已建、设置缓存已灌好
             apply_scale_policy(app.handle(), None);
-
-            // 一次性迁移：把 settings 表里的 `beets.*` 旧键搬到模块自己的
-            // `settings.json`。搬完就删键——留着的话它还躺在应用的
-            // "设置"里，等于解耦只做了一半。
-            //
-            // 只在 `settings.json` 不存在时执行（`adopt_legacy_settings` 判的）：
-            // 用户已经在新文件里改过配置之后再拿旧值覆盖他，就是"每次启动
-            // 回滚一次设置"。
-            {
-                let st = app.state::<AppState>();
-                let legacy = st.db().send(|conn| {
-                    Ok(beets::Settings {
-                        tool_path: setting_str_value(conn, "beets.toolPath"),
-                        tool_args: setting_str_value(conn, "beets.toolArgs"),
-                        target_root: setting_str_value(conn, "beets.targetRoot"),
-                        inbox_path: setting_str_value(conn, "beets.inboxPath"),
-                        inbox_imported: setting_get(conn, "beets.inboxImported")
-                            .and_then(|v| serde_json::from_value(v).ok())
-                            .unwrap_or_default(),
-                        // 旧表里没有这个键：迁移过来就是"没选过"，
-                        // 工具侧会回落到 plugins.json 的 profiles.workbench
-                        plugins: None,
-                    })
-                });
-                if let Ok(legacy) = legacy {
-                    if beets::adopt_legacy_settings(&*beets_host(app.handle()), legacy) {
-                        let _ = st.db().send(|conn| {
-                            for key in [
-                                "beets.toolPath",
-                                "beets.toolArgs",
-                                "beets.targetRoot",
-                                "beets.inboxPath",
-                                "beets.inboxImported",
-                            ] {
-                                setting_set(conn, key, &Value::Null)
-                                    .map_err(aiya_data::DbError::Sql)?;
-                            }
-                            Ok(())
-                        });
-                    }
-                }
-            }
 
             // 曲库刷新管线：定时 30 s + 窗口聚焦。
             // 起在这里而不是首次用到时：定时器要的是"一直在跑"，用户不该为了
@@ -608,32 +562,7 @@ pub fn run() {
             commands::app::app_diagnostics,
             commands::app::app_open_data_dir,
             commands::app::app_open_url,
-            commands::beets::beets_status,
-            commands::beets::beets_preview,
-            commands::beets::beets_apply,
-            commands::beets::beets_cancel,
-            commands::beets::beets_config_get,
-            commands::beets::beets_set_inbox,
-            commands::beets::beets_set_target,
-            commands::beets::beets_open_inbox,
-            commands::beets::beets_inbox_imported_add,
-            commands::beets::refresh_state,
-            commands::beets::beets_install,
-            commands::beets::beets_plugins_set,
-            commands::beets::beets_adopt,
-            commands::beets::beets_update,
-            commands::beets::beets_duplicates,
-            commands::beets::beets_move,
-            commands::beets::beets_query,
-            commands::beets::beets_fields,
-            commands::beets::beets_plugin_table,
-            commands::beets::beets_uninstall,
-            commands::beets::enrichment_worklist,
-            commands::beets::beets_enrich_start,
-            commands::beets::beets_index_import,
-            commands::beets::enrichment_query,
-            commands::beets::enrichment_gc,
-            commands::beets::beets_reveal,
+            commands::app::refresh_state,
             commands::library::library_list,
             commands::library::library_albums,
             commands::library::library_artists,
@@ -652,7 +581,6 @@ pub fn run() {
             commands::library::library_reveal_track,
             commands::library::library_ids_for_selection,
             commands::library::library_remove_tracks,
-            commands::library::tracks_resolve_paths,
             commands::playlist::playlist_list,
             commands::playlist::playlist_detail,
             commands::playlist::playlist_create,
@@ -710,18 +638,6 @@ pub fn run() {
                         if actor.state().queue_length > 0 {
                             persist_queue_state_handle(&state, &actor);
                         }
-                    }
-                    // beets 安装子进程：安装线程可能正卡在 pip 阶段，
-                    // 退出时 kill 并 wait —— 槽被 take 走后安装线程自行报"被退出中断"。
-                    if let Some(mut c) = state
-                        .beets_install
-                        .child
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .take()
-                    {
-                        let _ = c.kill();
-                        let _ = c.wait();
                     }
                     state
                         .engine

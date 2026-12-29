@@ -100,7 +100,7 @@ fn track_row_has_no_path_and_uses_ms() {
     assert!(ks.contains(&"addedAtMs".to_string()), "键：{ks:?}");
     assert!(ks.contains(&"lastPlayedAtMs".to_string()), "键：{ks:?}");
     assert!(ks.contains(&"genre".to_string()), "键：{ks:?}");
-    // Web 宿主浏览器解码标灰的数据源（W6）：容器扫描即有，不依赖 beets
+    // Web 宿主浏览器解码标灰的数据源（W6）：容器扫描即有
     assert!(ks.contains(&"container".to_string()), "键：{ks:?}");
     assert!(
         !ks.contains(&"addedAt".to_string()),
@@ -462,119 +462,6 @@ fn small_result_dtos_keep_their_exact_keys() {
         serde_json::to_value(aiya_lib::dto::library::RemoveTracks { removed: 3 }).unwrap();
     assert!(removed["removed"].is_number());
 
-    let job = serde_json::to_value(aiya_lib::dto::beets::JobStarted { started: true }).unwrap();
-    assert_eq!(keys(&job), sorted(&["started"]));
-
-    let req =
-        serde_json::to_value(aiya_lib::dto::beets::CancelRequested { requested: false }).unwrap();
-    assert_eq!(keys(&req), sorted(&["requested"]));
-
-    // 插件表条目：键名必须与 `beets-tool/.../data/plugins.json` 逐字对齐。
-    // 这份 JSON 被 Rust（include_str!）、Python（三方）、打包脚本共读，
-    // 改一个键名就会让前端拿到 undefined —— 而 undefined 不会报错。
-    let plugin = serde_json::to_value(aiya_lib::dto::beets::BeetsPluginItem {
-        name: "lyrics".into(),
-        title: "歌词抓取".into(),
-        note: "…".into(),
-        builtin: true,
-        packages: vec!["beautifulsoup4>=4.12,<5".into()],
-        exe: vec![],
-        writes: false,
-        network: true,
-        bundle: true,
-        default: true,
-        index_default: false,
-        required: true,
-    })
-    .unwrap();
-    assert_eq!(
-        keys(&plugin),
-        sorted(&[
-            "name",
-            "title",
-            "note",
-            "builtin",
-            "packages",
-            "exe",
-            "writes",
-            "network",
-            "bundle",
-            "default",
-            "indexDefault",
-            "required"
-        ])
-    );
-
-    // beets 配置快照：inbox / 输出根 / 排除表计数。
-    // UI 的待整理目录行与输出根 radio 都吃这份——键名错位 = 又一个
-    // "from_value 落空 UI 什么都不显示"
-    let cfg = serde_json::to_value(aiya_lib::dto::beets::BeetsConfig {
-        inbox: Some("E:\\Downloads\\music".into()),
-        target_root: None,
-        effective_target: Some("D:\\Music".into()),
-        imported_count: 7,
-    })
-    .unwrap();
-    assert_eq!(
-        keys(&cfg),
-        sorted(&["inbox", "targetRoot", "effectiveTarget", "importedCount"])
-    );
-    assert_eq!(cfg["importedCount"], 7);
-    assert!(cfg["targetRoot"].is_null());
-}
-
-#[test]
-fn beets_status_protocol_version_is_number() {
-    let st = aiya_lib::dto::beets::BeetsStatus {
-        found: true,
-        interpreter: Some("aiya-beets.exe".into()),
-        script_path: None,
-        entry_source: Some("settings".into()),
-        protocol_version: Some(1),
-        beets_version: Some("2.14.1".into()),
-        python_version: None,
-        library_path: None,
-        library_exists: Some(true),
-        library_directory: Some("D:\\Music".into()),
-        plugins: Some(vec!["alpha".into()]),
-        plugin_health: Some(vec![aiya_lib::dto::beets::BeetsPluginHealth {
-            name: "alpha".into(),
-            state: "ready".into(),
-            enabled: true,
-            missing: vec![],
-            note: String::new(),
-        }]),
-        plugin_summary: Some(aiya_lib::dto::beets::BeetsPluginSummary {
-            ready: 1,
-            missing_deps: 0,
-            unavailable: 0,
-        }),
-        config_dir: None,
-        data_home: None,
-        schema_matched: true,
-        library_lock: Some("held".into()),
-        library_lock_holder: Some("pid=4321,cmd=apply_import".into()),
-        error_code: None,
-        error_message: None,
-    };
-    let v = serde_json::to_value(&st).unwrap();
-    // Option<u32> 在 ts-rs 里是 bigint，必须 number（挡回归）
-    assert!(
-        v["protocolVersion"].is_number(),
-        "protocolVersion 必须 number"
-    );
-    assert!(v["libraryExists"].is_boolean());
-    // 库根目录：UI 用它显示"整理到 <dir>"，并在 null 时禁用整理文件
-    assert_eq!(v["libraryDirectory"], "D:\\Music");
-    assert!(v["scriptPath"].is_null());
-    // 入口来源与能力三态：设置页靠它们回答"为什么用的这个 / 到底能干什么"
-    assert_eq!(v["entrySource"], "settings");
-    assert_eq!(v["pluginHealth"][0]["state"], "ready");
-    assert_eq!(v["pluginSummary"]["missingDeps"], 0);
-    // v2：schemaHash 比对结论 + 库锁三态（UI 据此出警告条/占用徽标）
-    assert_eq!(v["schemaMatched"], true);
-    assert_eq!(v["libraryLock"], "held");
-    assert_eq!(v["libraryLockHolder"], "pid=4321,cmd=apply_import");
 }
 
 /// "最近错误"表的 wire 形状。
@@ -694,60 +581,5 @@ fn audio_source_wire_values() {
     assert_eq!(
         serde_json::to_value(aiya_player::AudioSource::Stream).unwrap(),
         "stream"
-    );
-}
-
-/// 能力段（`pluginHealth` / `pluginSummary`）必须与镜像 schema 的字段名逐字一致。
-///
-/// 这条是**真实 bug 的护栏**：工具侧原先发 `missing_deps`（snake），DTO 这边是
-/// `rename_all = "camelCase"`（要 `missingDeps`），而落地写法是
-/// `serde_json::from_value(..).ok()` —— 解析失败静默变成 None，UI 只是"什么都没
-/// 显示"。类型检查、ts-rs、甚至这条测试的前半段（手写 JSON 字面量）全都发现不了，
-/// 因为两边都是自己写的。只有对着**对面发的** schema 验才抓得住。
-#[test]
-fn beets_capability_dto_matches_mirrored_schema() {
-    let path =
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../protocol/aiya-beets-v2.json");
-    let schema: Value = serde_json::from_str(
-        &std::fs::read_to_string(&path)
-            .unwrap_or_else(|e| panic!("读不到协议镜像（{}）：{e}", path.display())),
-    )
-    .expect("镜像不是合法 JSON");
-
-    let required = |name: &str| -> Vec<String> {
-        let mut v: Vec<String> = schema["$defs"][name]["required"]
-            .as_array()
-            .unwrap_or_else(|| panic!("schema 缺 $defs.{name}.required"))
-            .iter()
-            .map(|x| x.as_str().expect("required 项必须是字符串").to_string())
-            .collect();
-        v.sort();
-        v
-    };
-
-    let summary = serde_json::to_value(aiya_lib::dto::beets::BeetsPluginSummary {
-        ready: 1,
-        missing_deps: 2,
-        unavailable: 3,
-    })
-    .unwrap();
-    assert_eq!(
-        keys(&summary),
-        required("PluginSummary"),
-        "pluginSummary 字段名与协议不一致"
-    );
-
-    let health = serde_json::to_value(aiya_lib::dto::beets::BeetsPluginHealth {
-        name: "alpha".into(),
-        state: "ready".into(),
-        enabled: true,
-        missing: vec![],
-        note: String::new(),
-    })
-    .unwrap();
-    assert_eq!(
-        keys(&health),
-        required("PluginHealth"),
-        "pluginHealth 字段名与协议不一致"
     );
 }

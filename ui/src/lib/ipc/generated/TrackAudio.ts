@@ -6,9 +6,9 @@
  */
 export type TrackAudio = { codec: string | null, container: string | null, sampleRate: number | null, bitsPerSample: number | null, 
 /**
- * **单位 kbps**（不是 bps）。两条来源一致：lofty 的 `audio_bitrate()`
- * 文档写 `(kbps)`，beets 的 `bitrate` 字段文档写 "in kilobits per second"。
- * 展示时直接取整即可，别再除 1000（前端曾这么干，320 kbps 的 MP3 显示成 0）。
+ * **单位 kbps**（不是 bps）。lofty 的 `audio_bitrate()` 返回值文档写
+ * `(kbps)`。展示时直接取整即可，别再除 1000（前端曾这么干，
+ * 320 kbps 的 MP3 显示成 0）。
  */
 bitrate: number | null, channels: number | null, 
 /**

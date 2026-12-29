@@ -33,14 +33,12 @@ pub const DEFAULT_SETTINGS: &str = r#"{
 pub struct ServerState {
     /// 登录门：口令/静态令牌 + 内存会话（auth.rs）
     pub auth: crate::auth::AuthGate,
-    /// SSE 事件总线（scan:progress + beets×5 的生产者出口）
+    /// SSE 事件总线（scan:progress 的生产者出口）
     pub events: crate::events::EventBus,
     /// 扫描管线控制（scanning/cancel/最近快照）
     pub scan: crate::scan::ScanCtl,
     /// 推流频道控制层：单测试频道，DB 行为真源
     pub station: crate::station::StationCtl,
-    /// beets 安装登记表（host-core）：子进程回收槽 + 占位互斥
-    pub beets_install: std::sync::Arc<aiya_host_core::InstallRegistry>,
     /// 最近一次位置回报（记账秒数的估算源）：(token, track_id, ms)
     pub last_played: Mutex<(u64, String, u64)>,
     /// 队列状态行上次落库时间（毫秒；位置回报 5s 节流）
@@ -49,31 +47,12 @@ pub struct ServerState {
     pub db_path: PathBuf,
     /// 封面缓存根：<data_root>/cache/artwork（originals/ + thumbs/）
     pub artwork_dir: PathBuf,
-    /// beets 索引增强结论库目录：<data_root>/beets-index
-    pub beets_index_dir: PathBuf,
     pub player: Mutex<PlayerActor>,
     /// app_settings 内存镜像（与桌面壳同理由：热路径读不跨线程打库）
     pub settings: Mutex<serde_json::Value>,
-    pub enrich_store: std::sync::OnceLock<std::sync::Arc<aiya_beets_store::Store>>,
 }
 
 impl ServerState {
-    /// beets 索引增强结论库（懒打开，进程内单例）。
-    pub fn enrich_store(&self) -> Result<std::sync::Arc<aiya_beets_store::Store>, String> {
-        if let Some(s) = self.enrich_store.get() {
-            return Ok(std::sync::Arc::clone(s));
-        }
-        let path = self.beets_index_dir.join("enrich.db");
-        let store = std::sync::Arc::new(
-            aiya_beets_store::Store::open(&path).map_err(|e| format!("{}: {e}", path.display()))?,
-        );
-        let _ = self.enrich_store.set(std::sync::Arc::clone(&store));
-        Ok(self
-            .enrich_store
-            .get()
-            .map(std::sync::Arc::clone)
-            .unwrap_or(store))
-    }
 }
 
 pub fn db_lock(st: &ServerState) -> std::sync::MutexGuard<'_, DbHandle> {
@@ -630,16 +609,13 @@ pub(crate) fn test_state(path: &Path) -> std::sync::Arc<ServerState> {
         events: crate::events::EventBus::new(),
         scan: crate::scan::ScanCtl::new(),
         station: crate::station::StationCtl::new(),
-        beets_install: std::sync::Arc::new(aiya_host_core::InstallRegistry::new()),
         last_played: Mutex::new((0, String::new(), 0)),
         last_persist_ms: std::sync::atomic::AtomicU64::new(0),
         db: Mutex::new(aiya_data::open(path).unwrap()),
         db_path: path.to_path_buf(),
         artwork_dir: path.parent().unwrap_or(Path::new("")).join("artwork"),
-        beets_index_dir: PathBuf::new(),
         player: Mutex::new(PlayerActor::new()),
         settings: Mutex::new(serde_json::json!({})),
-        enrich_store: std::sync::OnceLock::new(),
     })
 }
 

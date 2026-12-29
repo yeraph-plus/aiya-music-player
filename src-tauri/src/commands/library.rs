@@ -340,13 +340,11 @@ pub(crate) fn library_scan_cancel(
 /// 选一个文件夹，**只回路径，不写任何设置**。
 ///
 /// 为什么不能拿 `library_choose_root` 顶替：那条会把选中的目录**追加进
-/// `library.roots`**（它是"加一个曲库目录"的动作）。用它来选「待整理目录」
-/// 会把待整理目录变成曲库根——copy 模式下原件留在 inbox，扫描器再扫一遍就是
-/// 重复曲目；更要命的是紧接着 `beets_set_inbox` 的重叠校验会拒绝这个选择，
-/// 用户看到的是"待整理目录不能与曲库目录重叠"，完全猜不到是自己
-/// 刚才那一下把它加进去的。整理落点同理（落点校验比的是"在不在曲库里"）。
+/// `library.roots`**（它是"加一个曲库目录"的动作）。别的场景拿它选目录，
+/// 等于把所选目录偷偷加进曲库——扫描器下一轮把它整个扫进来，用户完全
+/// 猜不到是自己刚才那一下把它加进去的。
 ///
-/// `beets_preview` 的源、`beets_set_inbox` 的值、`beets_set_target` 的值都用这条。
+/// 设置页里所有"选个目录、只拿路径"的场合都用这条。
 #[tauri::command]
 pub(crate) async fn pick_folder(app: AppHandle) -> Result<Option<String>, dto::ApiError> {
     use tauri_plugin_dialog::DialogExt;
@@ -769,32 +767,6 @@ pub(crate) fn library_remove_tracks(
         .map_err(dto::ApiError::from)?;
     prune_queue_for_deleted(&state, &app, &deleted);
     Ok(dto::library::RemoveTracks { removed })
-}
-
-/* 路径解析：另一个库的路径 → 本库曲目 id */
-
-/// 一批文件路径逐条解析成曲目 id（`null` = 曲库里没有这个文件）。
-///
-/// 谁在用：beets 查询页。它读的是**另一个库**（beets 的 `library.db`），那边
-/// 只有文件路径，也没有本应用的 `track_id`——而且刻意不该有，两个库的身份
-/// 不该互相泄漏。所以"这个命中对应曲库里哪首歌"必须由宿主回答。
-///
-/// 返回同序等长：调用方要按行标注（"这行不在曲库，存歌单时会跳过"），
-/// 错位就等于标错了歌。空数组进 → 空数组出，不报错。
-///
-/// 未命中的路径**不造行**：另一个库可能收录了还没扫描进曲库的文件。
-#[tauri::command]
-pub(crate) fn tracks_resolve_paths(
-    state: State<'_, AppState>,
-    paths: Vec<String>,
-) -> Result<Vec<Option<String>>, dto::ApiError> {
-    if paths.is_empty() {
-        return Ok(Vec::new());
-    }
-    state
-        .db()
-        .send(move |conn| aiya_data::repo::resolve_paths_aligned(conn, &paths))
-        .map_err(dto::ApiError::from)
 }
 
 /* playlist 命令 */

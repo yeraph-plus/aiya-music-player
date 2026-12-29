@@ -50,10 +50,9 @@ export const events = {
    * 曲库自动刷新终态：union 多态（libraryRefreshed / libraryRefreshFailed），
    * 终态不可丢。宿主的定时刷新管线在扫描段结束时发它。
    *
-   * 通道字符串 `beets:import` 是历史遗留（此线曾搭在 beets 导入事件上），
-   * 与宿主侧的发射点同批换名。
+   * 通道字符串 `library:refreshed` 与宿主 `refresh.rs::emit` 一一对应。
    */
-  libraryRefreshed: (cb: (e: DynamicJson) => void) => sub<DynamicJson>('beets:import', cb),
+  libraryRefreshed: (cb: (e: DynamicJson) => void) => sub<DynamicJson>('library:refreshed', cb),
 
   /** 音频实际输出状态（模式/时钟/缓冲/格式）。偶发，不可丢。 */
   audioMode: (cb: (e: AudioModeEvent) => void) => sub<AudioModeEvent>('audio:mode', cb),

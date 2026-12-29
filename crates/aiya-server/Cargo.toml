@@ -7,8 +7,6 @@ edition = "2021"
 aiya-data = { path = "../aiya-data" }
 aiya-player = { path = "../aiya-player" }
 aiya-dto = { path = "../aiya-dto" }
-aiya-beets-store = { path = "../aiya-beets-store" }
-aiya-host-core = { path = "../aiya-host-core" }
 axum.workspace = true
 futures-util.workspace = true
 tokio.workspace = true

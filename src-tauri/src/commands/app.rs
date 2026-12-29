@@ -269,3 +269,30 @@ pub(crate) async fn lyrics_get(
     .map_err(dto::ApiError::internal)??;
     Ok(lyrics)
 }
+
+/// 自动刷新的当前配置与最近一次结果（诊断区读）。
+#[tauri::command]
+pub(crate) fn refresh_state(
+    state: State<'_, AppState>,
+) -> Result<dto::RefreshState, dto::ApiError> {
+    let interval_secs = state
+        .settings
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get("refreshSeconds")
+        .and_then(Value::as_u64)
+        // 与 refresh::interval_secs 同一口径（下限 10 / 上限 1 h），否则
+        // 诊断页显示的间隔和定时器实际跑的对不上
+        .map(|n| if n == 0 { 0 } else { n.clamp(10, 3600) })
+        .unwrap_or(refresh::DEFAULT_INTERVAL_SECS);
+    let last = state
+        .last_refresh
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone();
+    Ok(dto::RefreshState {
+        interval_secs,
+        focused: refresh::focused(),
+        last,
+    })
+}

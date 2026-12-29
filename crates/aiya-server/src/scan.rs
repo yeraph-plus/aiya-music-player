@@ -198,7 +198,7 @@ fn finish(st: &Arc<ServerState>, trigger: &str, snap: RefreshSnapshot) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(snap.clone());
     if let Some(error) = &snap.error {
         st.events.emit(
-            "beets:import",
+            "library:refreshed",
             &serde_json::json!({"type":"libraryRefreshFailed","message":error}),
         );
         if trigger == "action" {
@@ -210,7 +210,7 @@ fn finish(st: &Arc<ServerState>, trigger: &str, snap: RefreshSnapshot) {
     } else if snap.changed && trigger != "action" {
         let mut event = serde_json::to_value(&snap).unwrap_or_default();
         event["type"] = "libraryRefreshed".into();
-        st.events.emit("beets:import", &event);
+        st.events.emit("library:refreshed", &event);
     }
 }
 
@@ -362,7 +362,7 @@ mod tests {
         changed.imported = 1;
         finish(&st, "timer", changed);
         let (channel, data) = events.try_recv().unwrap();
-        assert_eq!(channel, "beets:import");
+        assert_eq!(channel, "library:refreshed");
         let event: serde_json::Value = serde_json::from_str(&data).unwrap();
         assert_eq!(event["type"], "libraryRefreshed");
         finish(
@@ -371,7 +371,7 @@ mod tests {
             RefreshSnapshot::skipped("timer", 10, Some("db error".into())),
         );
         let (channel, data) = events.try_recv().unwrap();
-        assert_eq!(channel, "beets:import");
+        assert_eq!(channel, "library:refreshed");
         let event: serde_json::Value = serde_json::from_str(&data).unwrap();
         assert_eq!(event["type"], "libraryRefreshFailed");
         assert!(events.try_recv().is_err());

@@ -1,27 +1,16 @@
 //! 曲库刷新管线：增量扫描 → **单** bump。
 //!
-//! 这是"用户在外面改了东西，播放器 30 秒内自己发现"那条线。它不属于 beets
-//! 侧（beets 不知道谁在消费它的数据），也不属于 UI（UI 只知道"该重拉了"）：
-//! 播放器知道自己的 DB 长什么样，所以编排在这里。
+//! 这是"用户在外面改了东西，播放器 30 秒内自己发现"那条线。它不属于 UI
+//! （UI 只知道"该重拉了"）：播放器知道自己的 DB 长什么样，所以编排在这里。
 //!
-//! ## 本管线与 beets 的关系：**零接触**
+//! 已知欠账（扫描器侧）：改名/移动跟随的启发式对"先写标签再移动"
+//! （mtime 已变）的文件接不住；replaygain 的 gain_db 尚无来源（扫描器不读
+//! RG 标签）。
 //!
-//! beets 是纯手动增强工具，曲库的成员资格 100% 归播放器自己的扫描器：
-//! 不做"扫描后 dump→sync 对账"——那以"beets 是写权威、曲库是读模型"为前提，
-//! 与现行架构相反，且在"输出根可不在扫描根内"（纯整理器模式）下会把
-//! beets 库里扫描根外的文件注进曲库。实际接线：
-//! - beets 写进文件的标签/移动，由扫描器在下一轮扫描时从**文件本身**读到；
-//! - 与 beets 的一切交互都走显式命令（preview/apply/维护四件套/配置），见 beets.rs。
-//!
-//! 已知欠账（扫描器侧，与 beets 无关）：改名/移动跟随的启发式对
-//! "先写标签再移动"（mtime 已变）的文件接不住；replaygain 的 gain_db 尚无
-//! 来源（扫描器不读 RG 标签）。
-//!
-//! ## 三个触发点（不上 FS watcher）
+//! ## 两个触发点（不上 FS watcher）
 //!
 //! | 触发 | 谁推 | 覆盖什么 |
 //! |---|---|---|
-//! | [`Trigger::Action`] | beets 命令终态（apply/adopt/move） | 刚写完就得看见 |
 //! | [`Trigger::Timer`] | 30 s（窗口失焦暂停） | 用户在别的工具里改了标签 |
 //! | [`Trigger::Focus`] | `WindowEvent::Focused(true)` | 刚在资源管理器/mp3tag 改完回来 |
 //!
@@ -67,8 +56,6 @@ pub enum Trigger {
     Timer,
     /// 窗口重新获得焦点
     Focus,
-    /// 某条 beets 命令刚结束（apply / adopt / move）：只触发扫描段
-    Action,
 }
 
 impl Trigger {
@@ -76,15 +63,7 @@ impl Trigger {
         match self {
             Trigger::Timer => "timer",
             Trigger::Focus => "focus",
-            Trigger::Action => "action",
         }
-    }
-
-    /// 自动触发（定时/聚焦）。自动触发撞上忙时**静默**放弃：用户没在等，
-    /// 下一轮还会来。非自动（Action，beets 命令收尾）才需要让界面看到
-    /// "这次没跑成"——用户刚操作完，毫无回应会像按钮坏了。
-    fn is_auto(self) -> bool {
-        matches!(self, Trigger::Timer | Trigger::Focus)
     }
 }
 
@@ -126,9 +105,6 @@ enum Fail {
 }
 
 /// 起一个线程跑一次刷新（不阻塞调用方）。
-///
-/// `Action` 触发来自 beets 会话的 `on_exit`，那里已经在一条一次性线程上，
-/// 但仍然另起线程：刷新要 1 s 量级，不该拖住会话收尾。
 pub fn spawn(app: &tauri::AppHandle, params: Arc<RefreshParams>, trigger: Trigger) {
     let app = app.clone();
     let name = format!("library-refresh-{}", trigger.as_str());
@@ -149,16 +125,6 @@ pub fn run(app: &tauri::AppHandle, params: &RefreshParams, trigger: Trigger) {
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
-        if !trigger.is_auto() {
-            emit(
-                app,
-                serde_json::json!({
-                    "type": "libraryRefreshSkipped",
-                    "reason": "busy",
-                    "trigger": trigger.as_str(),
-                }),
-            );
-        }
         tracing::debug!(trigger = trigger.as_str(), "刷新让位：已有写库任务在跑");
         return;
     }
@@ -220,16 +186,6 @@ pub fn run(app: &tauri::AppHandle, params: &RefreshParams, trigger: Trigger) {
                     None,
                 ),
             );
-            if !trigger.is_auto() {
-                emit(
-                    app,
-                    serde_json::json!({
-                        "type": "libraryRefreshSkipped",
-                        "reason": reason,
-                        "trigger": trigger.as_str(),
-                    }),
-                );
-            }
             tracing::debug!(trigger = trigger.as_str(), reason, "刷新跳过");
         }
         Err(Fail::Failed(message)) => {
@@ -464,9 +420,8 @@ fn store_last(app: &tauri::AppHandle, snapshot: RefreshSnapshot) {
 /* 事件 */
 
 fn emit(app: &tauri::AppHandle, v: serde_json::Value) {
-    // 通道与 beets 导入链路共用：UI 侧本来就在听 `beets:import`
-    // （各类进度从这里来），刷新终态跟着走同一个通道，少一个订阅点。
-    let _ = app.emit("beets:import", v);
+    // 通道与 UI 订阅（`lib/events.ts` 的 libraryRefreshed）一一对应。
+    let _ = app.emit("library:refreshed", v);
 }
 
 /* 时间 */
@@ -536,14 +491,6 @@ mod tests {
         let roots = roots_from_settings(&conn);
         assert_eq!(roots.len(), 1);
         assert!(roots[0].ends_with("Music"), "{:?}", roots[0]);
-    }
-
-    /// 自动触发撞忙要静默（用户没在等），命令收尾（Action）要报。
-    #[test]
-    fn only_action_reports_skips() {
-        assert!(Trigger::Timer.is_auto());
-        assert!(Trigger::Focus.is_auto());
-        assert!(!Trigger::Action.is_auto());
     }
 
     fn scan(imported: usize, updated: usize, missing: usize) -> aiya_data::scanner::ScanResult {

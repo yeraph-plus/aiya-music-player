@@ -38,9 +38,9 @@ pub struct TrackAudio {
     pub sample_rate: Option<i64>,
     #[ts(type = "number | null")]
     pub bits_per_sample: Option<i64>,
-    /// **单位 kbps**（不是 bps）。两条来源一致：lofty 的 `audio_bitrate()`
-    /// 文档写 `(kbps)`，beets 的 `bitrate` 字段文档写 "in kilobits per second"。
-    /// 展示时直接取整即可，别再除 1000（前端曾这么干，320 kbps 的 MP3 显示成 0）。
+    /// **单位 kbps**（不是 bps）。lofty 的 `audio_bitrate()` 返回值文档写
+    /// `(kbps)`。展示时直接取整即可，别再除 1000（前端曾这么干，
+    /// 320 kbps 的 MP3 显示成 0）。
     #[ts(type = "number | null")]
     pub bitrate: Option<i64>,
     #[ts(type = "number | null")]
@@ -57,9 +57,8 @@ pub struct TrackAudio {
 
 /// 按 codec / container 判断是否无损时用到的关键词表。
 ///
-/// 为什么是 `contains` 而不是精确相等：两边来源的取值都很脏——
-/// 扫描器写 lofty 的 `FileType` Debug 名（`Flac` / `Mpeg` / `Wav`），
-/// beets 写 `format`（`FLAC` / `MP3` / `ALAC`），标签里还可能冒出来
+/// 为什么是 `contains` 而不是精确相等：取值很脏——扫描器写 lofty 的
+/// `FileType` Debug 名（`Flac` / `Mpeg` / `Wav`），标签里还可能冒出来
 /// `MPEG 1 Layer 3`、`AAC (Advanced Audio Coding)` 这类长串。
 ///
 /// 顺序要求：`aac` 必须在 `mpeg` 前判过（`MPEG-4 AAC` 同时含两个词，
@@ -96,8 +95,8 @@ impl TrackAudio {
     /// 按 codec / container 派生「是否无损」。认不出返回 `None`。
     ///
     /// **为什么不存一列 `lossless`**：它是 `codec`/`container` 的纯函数，
-    /// 加列等于让同一事实有两个来源（beets 改 codec 后列不跟着变，或者反过来），
-    /// 还要 schema 迁移 + 老库回填 + 扫描器/beets 两条写路径都记得维护它。
+    /// 加列等于让同一事实有两个来源（写入方改了 codec，派生列不会跟着变），
+    /// 还要 schema 迁移 + 老库回填 + 写路径都记得维护它。
     /// 派生则永远和 codec 一致，代价是每次查询算一次字符串匹配（微秒级）。
     ///
     /// **为什么必须保守**：用户在拿这个字段判断音质。误判 `true` 会把 AAC
@@ -125,7 +124,7 @@ impl TrackAudio {
             return None;
         }
         // 容器兜底：扫描器不填 codec（`container` 才存 lofty 的 FileType），
-        // 所以这条分支是「只跑过扫描、还没跑 beets」时的**主路径**。
+        // 所以这条分支是**主路径**。
         if hit(&container, LOSSLESS_HINTS) {
             return Some(true);
         }
@@ -577,12 +576,11 @@ mod tests {
         assert_eq!(v["bitsPerSample"], 16);
     }
 
-    /// 派生表：同一份数据来自两条写路径，取值风格完全不同，必须都能认。
+    /// 派生表：codec 可能缺（扫描器不填）也可能来自标签，取值风格脏，两头都必须能认。
     ///
-    /// - 「只扫描」：`codec` 恒 NULL，`container` 是 lofty 的 `FileType` Debug 名
-    ///   （`Flac` / `Mpeg` / `Wav` / `Mp4`）→ 兜底分支才是这类用户的主路径
-    /// - 「跑过 beets」：`codec` 是 beets 的 `format`（`FLAC` / `MP3` / `ALAC`），
-    ///   可能带标签里的长名（`MPEG 1 Layer 3`）
+    /// - codec 缺失：`container` 是 lofty 的 `FileType` Debug 名
+    ///   （`Flac` / `Mpeg` / `Wav` / `Mp4`）→ 兜底分支是主路径
+    /// - codec 有值：来自标签（`FLAC` / `MP3`，长名如 `MPEG 1 Layer 3` 也可能）
     #[test]
     fn infer_lossless_covers_both_write_paths() {
         let f = TrackAudio::infer_lossless;
@@ -610,7 +608,7 @@ mod tests {
             "Mp4 里可能是 ALAC 也可能是 AAC，不猜"
         );
 
-        // 跑过 beets（codec=beets format）
+        // codec 有值（标签风格）
         assert_eq!(f(Some("FLAC"), None), Some(true));
         assert_eq!(
             f(Some("ALAC"), None),

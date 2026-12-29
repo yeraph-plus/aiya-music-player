@@ -36,9 +36,6 @@ pub const ROUTED: &[&str] = &[
     "app_get_settings",
     "app_set_settings",
     "app_diagnostics",
-    // enrichment
-    "enrichment_query",
-    "enrichment_gc",
     // library
     "library_list",
     "library_tracks",
@@ -52,7 +49,6 @@ pub const ROUTED: &[&str] = &[
     "library_clear",
     "library_remove_tracks",
     "library_ids_for_selection",
-    "tracks_resolve_paths",
     // playlist
     "playlist_list",
     "playlist_detail",
@@ -92,11 +88,6 @@ pub const ROUTED: &[&str] = &[
     // 浏览器引擎回报通道（http.ts 引擎内部调用，不在 client.ts 的 ipc.* 面）
     "player_report",
     "live_open",
-    // ---- W3：编排域收口（beets / 扫描管线 / 事件泵） ----
-    "beets_status",
-    "beets_preview",
-    "beets_apply",
-    "beets_cancel",
     // station 频道面：DB 持久化，UI 经 LiveView「我的频道」接线
     "station_list",
     "station_get",
@@ -108,24 +99,7 @@ pub const ROUTED: &[&str] = &[
     "station_activate",
     "station_skip",
     "station_push",
-    "beets_config_get",
-    "beets_set_inbox",
-    "beets_set_target",
-    "beets_inbox_imported_add",
     "refresh_state",
-    "beets_install",
-    "beets_plugins_set",
-    "beets_plugin_table",
-    "beets_uninstall",
-    "beets_adopt",
-    "beets_update",
-    "beets_duplicates",
-    "beets_move",
-    "beets_query",
-    "beets_fields",
-    "enrichment_worklist",
-    "beets_enrich_start",
-    "beets_index_import",
     "library_scan",
     "library_scan_cancel",
     "library_roots_set",
@@ -329,43 +303,7 @@ async fn dispatch(
             "mediaKeys": null,
         })),
 
-        /* ---- enrichment ---- */
-        "enrichment_query" => {
-            let args = a.get("query").cloned().unwrap_or(json!({}));
-            let filter = aiya_beets_store::Filter {
-                source: s_arg(&args, "source"),
-                mood: s_arg(&args, "mood"),
-                dance_min: num_arg(&args, "danceMin"),
-                dance_max: num_arg(&args, "danceMax"),
-                bpm_min: num_arg(&args, "bpmMin"),
-                bpm_max: num_arg(&args, "bpmMax"),
-                limit: num_arg(&args, "limit"),
-            };
-            let v = enrichment_query_sync(st, filter)?;
-            to_value(v)
         }
-        "enrichment_gc" => {
-            let source = crate::enrich::normalize_source(s_arg(a, "source").as_deref())
-                .map_err(ApiError::invalid_arg)?;
-            let keep_days = num_arg::<u32>(a, "keepDays").unwrap_or(30).clamp(1, 3650);
-            let store = enrich_store(st)?;
-            let files = db_lock(st)
-                .send(|conn| aiya_data::repo::online_files(conn))
-                .map_err(ApiError::internal)?;
-            let removed = blocking(move || -> Result<u32, String> {
-                let arena = aiya_beets_store::Arena::from_rows(
-                    files
-                        .into_iter()
-                        .map(|f| (f.path, f.path_lower, f.size_bytes, f.mtime)),
-                );
-                store
-                    .gc(&source, now_secs(), keep_days, &arena)
-                    .map(|n| n as u32)
-                    .map_err(|e| e.to_string())
-            })
-            .await?
-            .map_err(ApiError::internal)?;
-            ok(json!({"removed": removed, "keepDays": keep_days}))
         }
 
         /* ---- library ---- */
@@ -644,15 +582,6 @@ async fn dispatch(
             .map_err(ApiError::from)?;
             to_value(ids)
         }
-        "tracks_resolve_paths" => {
-            let paths = vec_s_arg(a, "paths").unwrap_or_default();
-            if paths.is_empty() {
-                return ok(json!([]));
-            }
-            let out = db_lock(st)
-                .send(move |conn| aiya_data::repo::resolve_paths_aligned(conn, &paths))
-                .map_err(ApiError::from)?;
-            to_value(out)
         }
 
         /* ---- playlist ---- */
@@ -1270,34 +1199,7 @@ async fn dispatch(
             crate::scan::spawn_scan(st, "action");
             ok(json!({ "roots": cleaned, "paused": paused_cleaned }))
         }
-        /* ---- W3：beets 域 ---- */
-        "beets_status" => {
-            let host = crate::host::beets_host(st);
-            let v = blocking(move || aiya_host_core::beets::probe(&*host)).await?;
-            to_value(v)
         }
-        "beets_preview" => {
-            let paths = vec_s_arg(a, "paths").unwrap_or_default();
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_preview(host, paths))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
-        }
-        "beets_apply" => {
-            let decisions = a
-                .get("decisions")
-                .and_then(Value::as_array)
-                .cloned()
-                .unwrap_or_default();
-            let resume = num_arg::<bool>(a, "resume").unwrap_or(false);
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_apply(host, decisions, resume))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
-        }
-        "beets_cancel" => ok(json!({ "requested": aiya_host_core::beets::cancel_session() })),
         /* ---- station（DB 频道面） ---- */
         "station_list" => {
             let rows: Vec<aiya_data::station::StationRow> = db_lock(st)
@@ -1477,188 +1379,7 @@ async fn dispatch(
                     .map_err(ApiError::internal)?,
             )
         }
-        "beets_config_get" => {
-            let host = crate::host::beets_host(st);
-            let roots = host.library_roots().unwrap_or_default();
-            let v = blocking(move || aiya_host_core::beets::config_view(&*host, &roots)).await?;
-            to_value(v)
         }
-        "beets_set_inbox" => {
-            let path = s_arg(a, "path");
-            let host = crate::host::beets_host(st);
-            let trimmed = path.as_deref().map(str::trim).filter(|s| !s.is_empty());
-            let roots = host.library_roots().unwrap_or_default();
-            if let Some(p) = trimmed {
-                if aiya_host_core::path_overlaps_roots(p, &roots) {
-                    return Err(ApiError::invalid_arg(
-                        "inbox folder must not overlap with library folders",
-                    ));
-                }
-            }
-            let inbox = trimmed.map(str::to_string);
-            let host2 = std::sync::Arc::clone(&host);
-            blocking(move || {
-                aiya_host_core::beets::update_settings(&*host, move |s| {
-                    s.inbox_path = inbox;
-                    s.inbox_imported.clear();
-                })
-            })
-            .await?
-            .map_err(ApiError::internal)?;
-            let v = blocking(move || aiya_host_core::beets::config_view(&*host2, &roots)).await?;
-            to_value(v)
-        }
-        "beets_set_target" => {
-            let path = s_arg(a, "path").unwrap_or_default();
-            let host = crate::host::beets_host(st);
-            let p = path.trim().to_string();
-            let roots = host.library_roots().unwrap_or_default();
-            if !aiya_host_core::path_within_roots(&p, &roots) {
-                return Err(ApiError::invalid_arg(
-                    "organize target must be inside a library folder",
-                ));
-            }
-            let saved = p;
-            let host2 = std::sync::Arc::clone(&host);
-            blocking(move || {
-                aiya_host_core::beets::update_settings(&*host, move |s| s.target_root = Some(saved))
-            })
-            .await?
-            .map_err(ApiError::internal)?;
-            let v = blocking(move || aiya_host_core::beets::config_view(&*host2, &roots)).await?;
-            to_value(v)
-        }
-        "beets_inbox_imported_add" => {
-            let paths = vec_s_arg(a, "paths").unwrap_or_default();
-            let host = crate::host::beets_host(st);
-            let roots = host.library_roots().unwrap_or_default();
-            let host2 = std::sync::Arc::clone(&host);
-            blocking(move || aiya_host_core::beets::remember_imported(&*host, paths))
-                .await?
-                .map_err(ApiError::internal)?;
-            let v = blocking(move || aiya_host_core::beets::config_view(&*host2, &roots)).await?;
-            to_value(v)
-        }
-        "beets_install" => {
-            let plugins = vec_s_arg(a, "plugins").unwrap_or_default();
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_install(host, plugins))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
-        }
-        "beets_plugins_set" => {
-            let plugins = vec_s_arg(a, "plugins").unwrap_or_default();
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_plugins_set(host, plugins))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
-        }
-        "beets_plugin_table" => {
-            let host = crate::host::beets_host(st);
-            let v = blocking(move || aiya_host_core::beets::plugin_table(&*host))
-                .await?
-                .map_err(ApiError::internal)?;
-            to_value(v)
-        }
-        "beets_uninstall" => {
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_uninstall(host))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
-        }
-        "beets_adopt" => {
-            let paths = vec_s_arg(a, "paths").unwrap_or_default();
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_adopt(host, paths, true))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
-        }
-        "beets_update" => {
-            let pretend = num_arg::<bool>(a, "pretend").unwrap_or(false);
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_update(host, pretend))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
-        }
-        "beets_duplicates" => {
-            let keys = vec_s_arg(a, "keys").unwrap_or_default();
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_duplicates(host, keys))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
-        }
-        "beets_move" => {
-            let directory = s_arg(a, "directory").unwrap_or_default();
-            let pretend = num_arg::<bool>(a, "pretend").unwrap_or(false);
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_move(host, directory, pretend, true))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
-        }
-        "beets_query" => {
-            let rules = a.get("rules").cloned().filter(|v| !v.is_null());
-            let raw = s_arg(a, "raw");
-            let fields = vec_s_arg(a, "fields");
-            let limit = num_arg::<u32>(a, "limit");
-            let host = crate::host::beets_host(st);
-            let v = blocking(move || {
-                aiya_host_core::beets::query_page(
-                    &*host,
-                    rules,
-                    raw,
-                    fields,
-                    limit.map(|v| v as usize),
-                )
-            })
-            .await?
-            .map_err(ApiError::beets_missing)?;
-            to_value(v)
-        }
-        "beets_fields" => {
-            let host = crate::host::beets_host(st);
-            let v = blocking(move || aiya_host_core::beets::field_catalog(&*host))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            to_value(v)
-        }
-        "enrichment_worklist" => {
-            let source = s_arg(a, "source");
-            let include_empty = num_arg::<bool>(a, "includeEmpty").unwrap_or(false);
-            let source = crate::enrich::normalize_source(source.as_deref())
-                .map_err(ApiError::invalid_arg)?;
-            let host = crate::host::beets_host(st);
-            let v = blocking(move || {
-                aiya_host_core::enrichment::worklist(&*host, &source, include_empty)
-            })
-            .await?
-            .map_err(ApiError::internal)?;
-            to_value(v)
-        }
-        "beets_enrich_start" => {
-            let source = s_arg(a, "source");
-            let force = num_arg::<bool>(a, "force").unwrap_or(false);
-            let source = crate::enrich::normalize_source(source.as_deref())
-                .map_err(ApiError::invalid_arg)?;
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_enrich(host, source, force))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
-        }
-        "beets_index_import" => {
-            let root = s_arg(a, "root");
-            let host = crate::host::beets_host(st);
-            blocking(move || aiya_host_core::beets::start_index_import(host, root))
-                .await?
-                .map_err(ApiError::beets_missing)?;
-            ok(json!({ "started": true }))
         }
         other => Err(ApiError::not_found(format!("no route for {other}"))),
     }
@@ -1700,54 +1421,6 @@ where
         Ok(None) => Err(ApiError::not_found("playlist not found")),
         Err(e) => Err(ApiError::from(e)),
     }
-}
-
-fn enrich_store(st: &ServerState) -> Result<std::sync::Arc<aiya_beets_store::Store>, ApiError> {
-    if let Some(s) = st.enrich_store.get() {
-        return Ok(std::sync::Arc::clone(s));
-    }
-    let path = st.beets_index_dir.join("enrich.db");
-    let store = std::sync::Arc::new(
-        aiya_beets_store::Store::open(&path)
-            .map_err(|e| ApiError::internal(format!("{}: {e}", path.display())))?,
-    );
-    let _ = st.enrich_store.set(std::sync::Arc::clone(&store));
-    Ok(st
-        .enrich_store
-        .get()
-        .map(std::sync::Arc::clone)
-        .unwrap_or(store))
-}
-
-/// enrichment_query 的同步实现：store 行 → 库内曲目 id 回查 → DTO。
-fn enrichment_query_sync(
-    st: &ServerState,
-    filter: aiya_beets_store::Filter,
-) -> Result<Vec<aiya_dto::enrichment::EnrichmentMatch>, ApiError> {
-    let store = enrich_store(st)?;
-    let rows = store.find(&filter).map_err(ApiError::internal)?;
-    if rows.is_empty() {
-        return Ok(Vec::new());
-    }
-    let keys: Vec<String> = rows.iter().map(|r| r.path_lower.clone()).collect();
-    let ids = db_lock(st)
-        .send(move |conn| aiya_data::repo::track_ids_by_paths(conn, &keys))
-        .map_err(ApiError::internal)?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|r| {
-            let track_id = ids.get(&r.path_lower)?.clone();
-            Some(aiya_dto::enrichment::EnrichmentMatch {
-                track_id,
-                mood_label: r.mood_label,
-                mood_score: r.mood_score,
-                bpm: r.bpm,
-                danceability: r.danceability,
-                loudness: r.loudness,
-                analyzed_at_ms: r.analyzed_at * 1000,
-            })
-        })
-        .collect())
 }
 
 #[cfg(test)]

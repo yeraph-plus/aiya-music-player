@@ -60,8 +60,6 @@ ${"=".repeat(40)}
   library.sqlite    曲库数据库
   cache\\artwork\\    封面缓存
   logs\\             运行日志（出问题时最先看这里）
-  beets\\            整理库：beets 的库与配置
-  beets-tool\\       安装的 beets 工具本体
   webview\\          界面引擎（WebView2）的缓存
 
 搬运＝复制整个文件夹；卸载＝删掉整个文件夹。没有任何东西留在系统盘。

@@ -30,13 +30,8 @@ aiya-data = { path = "../crates/aiya-data" }
 aiya-player = { path = "../crates/aiya-player" }
 # 命令 DTO 与拖放分类（自本 crate 迁出为共享层，server 复用同一契约源）
 aiya-dto = { path = "../crates/aiya-dto" }
-# beets/enrichment 编排共享层（BeetsHost 注入桌面环境）
-aiya-host-core = { path = "../crates/aiya-host-core" }
 aiya-audio = { path = "../crates/aiya-audio" }
-# 外部整理工具 client（docs/33 M1）：进程生命周期与 NDJSON 协议都在那里，
-# 宿主这里只负责「怎么找到它」和「结果怎么入库」。
-aiya-beets-client = { path = "../crates/aiya-beets-client" }
-aiya-beets-store = { path = "../crates/aiya-beets-store" }
+# 音频 sidecar 的命名管道连接（协议 JSON 帧走 stdio，管道供 stdout 用）
 miow.workspace = true
 tokio = { version = "1", features = ["time"] }
 tracing.workspace = true
@@ -46,12 +41,6 @@ time = { version = "0.3", features = ["local-offset"] }
 image.workspace = true
 rusqlite.workspace = true
 ts-rs.workspace = true
-# 安装轨道 B：展开套件包
-zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
-# 安装物下载（A/B 两轨道的 release 拉取）
-ureq.workspace = true
-# 下载物 sha256 校验（verify_checksum，SHA256SUMS 清单比对）
-sha2.workspace = true
 souvlaki = "0.8"
 tauri-plugin-single-instance = "2"
 [dev-dependencies]

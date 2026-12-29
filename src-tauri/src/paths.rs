@@ -10,7 +10,7 @@
 //! ## 谁是唯一入口
 //!
 //! 全仓只有 `paths::data_root` 可以回答"数据放哪"（C11）：库、封面缓存、
-//! 日志、beets 数据/工具全部经这一个入口取目录——目录判定分散的话，
+//! 日志与库数据全部经这一个入口取目录——目录判定分散的话，
 //! 便携版一改就要四处同改，漏一处就是"设置里说在 D 盘，日志却在 C 盘"。
 //!
 //! 目录布局（便携版）：
@@ -23,8 +23,6 @@
 //!     library.sqlite
 //!     cache/artwork/
 //!     logs/
-//!     beets/            ← 整理库（beets 的 library.db 与配置）
-//!     beets-tool/       ← 安装的 beets 工具本体
 //!     webview/          ← WebView2 用户数据（设置见 prepare_portable_env）
 //! ```
 
@@ -82,7 +80,7 @@ pub fn data_root(app: &tauri::AppHandle) -> PathBuf {
 /// 只能靠环境变量：`tauri.conf.json` 里静态声明的窗口没有 `data_directory` 可设，
 /// 而 WebView2 只认 `WEBVIEW2_USER_DATA_FOLDER`。
 ///
-/// 不做这一步会怎样：播放器自己的库/封面/日志/beets 都在 `data/` 下，唯独浏览
+/// 不做这一步会怎样：播放器自己的库/封面/日志都在 `data/` 下，唯独浏览
 /// 引擎的缓存还留在 `%LOCALAPPDATA%\<identifier>\EBWebView`——便携包在别人机器上
 /// 一跑就往系统盘塞几十 MB，"解压即用、拔盘即走"就不成立了。
 pub fn prepare_portable_env() {

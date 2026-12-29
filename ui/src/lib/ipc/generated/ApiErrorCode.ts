@@ -4,4 +4,4 @@
  * 错误分类。按"UI 该怎么处理"来分，而不是按"哪段代码出错"来分——
  * 分类粒度粗到"一个码占 26/41"就等于没有分类。
  */
-export type ApiErrorCode = "internal" | "notFound" | "invalidArg" | "busy" | "io" | "beetsMissing" | "unsupported" | "deviceLost";
+export type ApiErrorCode = "internal" | "notFound" | "invalidArg" | "busy" | "io" | "unsupported" | "deviceLost";

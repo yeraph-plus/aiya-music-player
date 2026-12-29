@@ -89,10 +89,6 @@ const DESKTOP_ONLY: &[&str] = &[
     // 上传/下载 API 承接，随 W4+ 批次评估
     "playlist_export",
     "playlist_import",
-    // W3 未路由的 beets 域余量（open_inbox/reveal 是桌面专属；enrich_index
-    // 系列随长任务批次逐条评估进 ROUTED）
-    "beets_open_inbox",
-    "beets_reveal",
 ];
 
 #[test]

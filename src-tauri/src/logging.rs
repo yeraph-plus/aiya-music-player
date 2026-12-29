@@ -90,7 +90,7 @@ impl LogFile {
         this
     }
 
-    /// 整行一次写入：多线程（事件泵 / 命令 / beets reader）并发时不会交错。
+    /// 整行一次写入：多线程（事件泵 / 命令 / 刷新线程）并发时不会交错。
     fn write_bytes(&self, buf: &[u8]) {
         let today = date_of(local_now());
         let mut g = self

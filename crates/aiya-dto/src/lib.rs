@@ -19,8 +19,6 @@
 //! - [`playlist`]：歌单
 //! - [`lyrics`]：歌词
 //! - [`history`]：播放历史
-//! - [`beets`]：beets 环境与导入回执
-//! - [`enrichment`]：索引增强（工作清单/维度查询/清理回执）
 //! - [`refresh`]：自动刷新管线的诊断快照
 //!
 //! **参数为什么不在这里**：命令参数出错必须映射成 `invalidArg`，而 Tauri 的
@@ -35,8 +33,6 @@ use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 pub mod app;
-pub mod beets;
-pub mod enrichment;
 pub mod history;
 pub mod library;
 pub mod lyrics;
@@ -106,8 +102,6 @@ pub enum ApiErrorCode {
     Busy,
     /// IO 失败：文件被占用、磁盘满、权限
     Io,
-    /// 找不到 beets（Python 侧车未安装/未初始化）
-    BeetsMissing,
     /// 设备/格式不支持（如必须独占但设备拒绝）
     Unsupported,
     /// 音频设备丢失（拔声卡、驱动崩）
@@ -146,11 +140,6 @@ impl ApiError {
         };
         record(&err);
         err
-    }
-
-    /// 没装 beets：引导用户去设置页，不是"出错"
-    pub fn beets_missing(message: impl Into<String>) -> Self {
-        Self::new(ApiErrorCode::BeetsMissing, message)
     }
 
     /// 内部错误：把技术细节塞进 `detail`，`message` 保持可读
