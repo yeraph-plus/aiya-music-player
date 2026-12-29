@@ -7,7 +7,8 @@
 怎么回事"按 §4.5 路由表反向查询。
 
 项目定位：Tauri 2 本地音乐播放器，Windows 优先。Rust 宿主 + 原生音频 sidecar
-进程 + Svelte 5 前端；beets 集成为可选增强。剩余项以
+进程 + Svelte 5 前端，自带扫描、内置索引与标签编辑，与外部工具零集成
+（docs/80）；仓库另含 `beets-tool/` 独立 CLI 子项，单独发布。剩余项以
 [docs/35-closing-ledger-2026-10-27.md](docs/35-closing-ledger-2026-10-27.md)
 为唯一真源，进行中的批次以 docs/ 下编号最新的文档为准。
 
@@ -23,16 +24,12 @@ AIYA_MUSIC_TAURI/
 │   ├── aiya-player/       # 纯领域：队列、状态归约、命令/事件；不依赖 tauri/rusqlite/windows
 │   ├── aiya-data/         # SQLite v1、Repository、扫描、封面缓存、设置；不依赖 tauri
 │   ├── aiya-dto/          # IPC DTO 与拖放 DTO 的共享契约源（ts-rs 导出）；桌面壳与 server 共用
-│   ├── aiya-host-core/    # 宿主编排共享层：BeetsHost trait + beets/enrichment/proc（桌面壳与 server 共用）
 │   ├── aiya-audio/        # 原生引擎：Symphonia 解码 + wasapi-rs 输出 + DSP/频谱/EQ（桌面独占）
 │   ├── aiya-audio-host/   # 音频 sidecar 进程入口（命名管道行 JSON，不传 PCM；桌面独占）
-│   ├── aiya-beets-client/ # beets 协议客户端：发现/起进程/说协议；零环境知识
-│   ├── aiya-beets-store/  # beets 索引增强的派生数据：独立 SQLite 文件，不认识应用曲库
 │   └── aiya-server/       # Web 版服务端壳（docs/65）：axum 命令路由 + Range 流式 + 静态托管
-├── beets-tool/            # beets 侧全部能力（独立发布单元，Python 包 aiya-beets）
+├── beets-tool/            # 独立 CLI 子项：beets 维护工具（Python 包 aiya-beets，与主应用零集成，单独发布）
 ├── src-tauri/             # Tauri 宿主：命令、事件桥、协议注册、窗口、日志
 ├── ui/                    # Svelte 5 + Vite：views / stores / 组件分 content·shell·ui
-├── protocol/              # beets 协议 v2 schema 的本仓镜像（字节副本 + sha256）
 ├── tools/                 # 类型生成、依赖图、CDP 探针、notice 生成、门禁脚本、打包辅助、run.mjs
 ├── contracts/             # 契约说明 README
 ├── scripts/               # 图标生成等辅助脚本
@@ -47,27 +44,20 @@ AIYA_MUSIC_TAURI/
 ```
 ui ── lib/ipc/client.ts ──▶ src-tauri(aiya) ──┬─▶ aiya-data
                                              ├─▶ aiya-player ──▶ aiya-audio
-                                             ├─▶ aiya-beets-store
                                              ├─▶ aiya-dto
-                                             ├─▶ aiya-host-core（beets/enrichment 编排）
                                              └─▶ aiya-audio      ⇠ 同一 crate 也被 sidecar 用
-浏览器 ── HTTP/SSE ──▶ aiya-server ──┬─▶ aiya-data / aiya-player / aiya-dto / aiya-beets-store
-                                    ├─▶ aiya-host-core（与桌面壳共用同一份编排）
-                                    └─▶ aiya-audio 不得进其编译图
+浏览器 ── HTTP/SSE ──▶ aiya-server ──▶ aiya-data / aiya-player / aiya-dto
+                                    （aiya-audio 不得进其编译图）
 src-tauri ⇠ 命名管道行 JSON ⇢ aiya-audio-host
-src-tauri ──▶ aiya-beets-client ⇠ stdio NDJSON ⇢ aiya-beets（独立安装，可能根本没装）
 ```
 
 - `aiya-player` 不依赖 `tauri`、`tokio`、`rusqlite`、`windows`；`aiya-data`
-  不依赖 `tauri` 与音频平台；`aiya-beets-store` 不依赖应用曲库（`aiya-data`）；
-  `aiya-dto` 不依赖 tauri 与音频平台（桌面壳与 server 共用的契约源）；
-  `aiya-host-core` 不依赖 `tauri`/`aiya-audio`（编排层被两壳共用，宿主差异
-  走 `BeetsHost` trait 注入）；`aiya-server` 不依赖 `aiya-audio`/`src-tauri`
+  不依赖 `tauri` 与音频平台；`aiya-dto` 不依赖 tauri 与音频平台（桌面壳与
+  server 共用的契约源）；`aiya-server` 不依赖 `aiya-audio`/`src-tauri`
   （音频侧不进 server 编译图，Linux 容器 cargo check 为证）。违反视为结构
   破坏，合并前必须修正。
-- 核心链路 `aiya-audio` / `aiya-audio-host` / `aiya-player` / `aiya-data` 不依赖
-  `aiya-beets-client`，"没装 beets 也能完整播放"是编译期事实。门禁：
-  `npm run check:boundary`。
+- 全 workspace 无 beets crate（docs/80）：播放器与 `beets-tool/` 之间没有
+  协议交互、没有安装链、没有数据交换。门禁：`npm run check:boundary`。
 - UI store 的依赖方向与环检测：`npm run check:deps`。
 
 ## 2. 开发操作
@@ -168,28 +158,22 @@ Tauri 桌面宿主。HTTP 宿主由浏览器 `<audio>` / hls.js 解码，服务�
   分带 `u8[48]` 事件），仅在 UI 开启频谱时生效，关闭时零拷贝零分配，不破坏
   bit-perfect。不采用 Rodio/CPAL（模型与自有 DSP 链、位置时钟、独占模式冲突）；
   mpv 仅作对照实验，不进发布包。
-- **C7 单一数据库写入者**（docs/02）：只有宿主打开 SQLite；音频/beets sidecar
+- **C7 单一数据库写入者**（docs/02）：只有宿主打开 SQLite；音频 sidecar
   不碰宿主库。
 - **C8 数据库无迁移链**（docs/02）：schema 自 v1 起，不提供旧库迁移路径。
-- **C9 beets 是增强能力，不是播放依赖**（docs/33）：协议 v2 已冻结，真源在
-  `beets-tool/protocol/v2.schema.json`，本仓镜像 `protocol/aiya-beets-v2.json`
-  （字节副本 + sha256）。守线各管一面：`smoke:proto`（工具输出合 schema）、
-  `cargo test -p aiya-beets-client`（serde 形状对齐镜像）、`proto:check`（镜像
-  未被单方面修改；改镜像只能经 `proto:sync`）、运行时 `schemaHash` 比对
-  （宿主与工具必须是同一版契约字节，见 `beets.rs`）。beets 为写权威，
-  `aiya-beets-store` 保存派生数据（读模型），不用 beets 查询语法替代内置索引
-  （docs/29）。
-- **C10 分发形态**（docs/33/35/53/54/58）：安装包（NSIS，当前用户级）不含
-  beets；beets 单轨分发——免安装套件包（自带 embeddable 解释器与外置工具，
-  整目录复制可用）。播放器侧安装流程：下载 → 展开 → 记入口 → 跑一次 `status`
-  验证；**成功判据是探测到的 `found`，不是退出码**。下载物按 zip 容器形状校验
-  （GitHub 未发布资产时返回 200 的 HTML 错误页）。不做代码签名，SmartScreen
-  提示为预期，以便携版 zip 作为补偿轨道。
+- **C9 与外部工具零集成**（docs/80，承 docs/33"增强不是依赖"）：播放器自带
+  扫描、内置索引与标签编辑，代码、数据、UI、门禁与发布物中不存在 beets；
+  全 workspace 无 beets crate，协议镜像与冒烟门禁已随集成拆除。`beets-tool/`
+  是仓库内的完全独立 CLI 子项，独立运行、单独发布，与主应用之间没有协议
+  交互、没有安装链、没有数据交换。
+- **C10 分发形态**（docs/80，承 docs/35/53/54/58）：安装包（NSIS，当前用户级）
+  与便携 zip 只含播放器自身；`beets-tool/` 套件包走独立发布通道
+  （`release-beets.yml`，`beets-v*` tag），手动下载解压使用，与播放器之间无
+  安装握手与入口登记。不做代码签名，SmartScreen 提示为预期，以便携版 zip
+  作为补偿轨道。
 - **C11 数据位置唯一真源**（`src-tauri/src/paths.rs`）：便携判定只看 exe 同目录
   有无 `portable.txt`（不探测目录可写性）；命中则数据根为 `<exe目录>/data`，
   否则 `%APPDATA%\dev.aiya.music`。全仓只有 `paths.rs` 回答"数据放哪"。
-- **C12 发布基址覆盖**（docs/33）：仅经 `AIYA_BEETS_RELEASE_BASE` 环境变量覆盖，
-  高于内置常量；不设 `beets.releaseBase` 配置键。
 
 HTTP 推流节目（docs/75）：频道队列直接引用当前服务库内的系统歌单或内置全曲库来源（__library__），配置作为
 一份带版本的文档原子保存在 settings；不复制曲目集合、不承接旧频道歌单接口。
@@ -236,7 +220,7 @@ GPU 资源。播放页登记 DOM 区域，由共享舞台统一 viewport/scissor
 
 1. **是什么**：该代码/契约的行为、单位、边界、不变量（现在时）。
 2. **为什么**：当前约束来源——性能、正确性、平台行为、本文件 §3 的某条
-   约束编号（`C1`–`C12` 为现行约束编号，可注）。
+   约束编号（`C1`–`C11` 为现行约束编号，可注）。
 
 历史叙事、事故链、迭代轮次一律不进注释：档案已有全文的直接删——git 历史
 是修订承接位（blame/log 可考），不必逐字搬运；档案没有的先归档再删，归档

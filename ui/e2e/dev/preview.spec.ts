@@ -17,11 +17,11 @@ test.afterEach(async ({ page }) => {
   expect(runtimeErrors.get(page)).toEqual([]);
 });
 
-test('13 个页面入口都可通过开发参数复现', async ({ page }) => {
+test('12 个页面入口都可通过开发参数复现', async ({ page }) => {
   const surfaces = {
     home: '.playlist-row', library: '.list', playlist: '.list', albums: '.browse .grid', artists: '.browse .grid',
     album: '.list', artist: '.list', search: '.content-header', nowPlaying: '.np-info',
-    settings: '.settings-page', beets: '.beets-page', live: '.live', broadcast: '.station-list',
+    settings: '.settings-page', live: '.live', broadcast: '.station-list',
   };
   for (const [route, selector] of Object.entries(surfaces)) {
     await page.goto(`/?backend=mock&host=web&page=${route}`);

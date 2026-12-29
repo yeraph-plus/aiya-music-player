@@ -5,6 +5,14 @@
 
 ## 近期迭代
 
+- [x] **beets 全量解耦**（2026-12-29）：播放器侧代码、数据、UI、门禁、发布物
+      中的 beets 全部拆除（批次 R1–R6，执行记录见
+      [docs/80](80-beets-full-decouple-plan-2026-12-29.md)）；beets-tool 转为
+      仓库内完全独立 CLI 子项，独立运行、单独发布（`release-beets.yml`，
+      `beets-v*` tag）。协议镜像、beets 相关 smoke 门禁、CI beets job 随之
+      下线；本账本 P1 beets 分发链一节条目随之不再适用（存档保留）。
+      歌词与封面增强随集成退役，原生替代登记为下方 P2-17。
+
 - [x] **客户端 UI/UX 统一治理与频谱替换**（2026-11-18）：P0、A1–A3、B1/B2、C 完成。
       共享 kit 与逐页治理、三背景/六前景和单舞台裁切落地；完整 verify、119 源码回归、24 基线、
       180 动态合成场景、明暗五配色正文与焦点、HTTP 真实播放/频谱及 Tauri 窗控/目录/播放通过。
@@ -135,7 +143,7 @@ cargo clippy --version                                   # 2026-10-27 装上并�
       *出处：docs/13 §7。*
 ---
 
-## P1 beets 分发链（功能不可用，但核心播放不受影响）
+## P1 beets 分发链（2026-12-29 随 beets 全量解耦退役，本节条目不再适用，仅存档）
 
 - [ ] **P1-1 真 release 地址**：`RELEASE_BASE` 已改指向
       `https://github.com/yeraph-plus/aiya-music-player/releases/latest/download`（2026-10-27），
@@ -203,11 +211,13 @@ cargo clippy --version                                   # 2026-10-27 装上并�
       必须走回收站且逐项确认（见 personal_files_safety 那套规矩）。
       *出处：docs/29 §16.6。*
 
-- [ ] **P2-3 adopt 是单向的**：beets 有、曲库没有的条目，只有 `sync_items` 的
+- [ ] **P2-3 adopt 是单向的**（2026-12-29 随 beets 全量解耦退役，仅存档）：
+      beets 有、曲库没有的条目，只有 `sync_items` 的
       `imported` 计数，没有"要不要纳入曲库"的 UI 流程。
       *出处：docs/29 §16.6。*
 
-- [ ] **P2-4 首发档两个插件"看得见、用不了"**：replaygain 缺 `ffmpeg`、lyrics 缺 `bs4`。
+- [ ] **P2-4 首发档两个插件"看得见、用不了"**（2026-12-29 随 beets 全量解耦
+      退役，仅存档）：replaygain 缺 `ffmpeg`、lyrics 缺 `bs4`。
       能力三态会如实报 `missing_deps`（这是 M2 的验收点，已做到），但能力本身没补齐。
       **判据**：二选一——补依赖，或从首发清单摘掉（摘掉比"报了缺依赖还留着"诚实）。
       *出处：docs/31 §10 第 1、2 问（当年挂起未定）。*
@@ -226,6 +236,11 @@ cargo clippy --version                                   # 2026-10-27 装上并�
 
 - [ ] **P2-8 自动更新**：计划里本就后置到 v2。
       *出处：docs/13 §7。*
+
+- [ ] **P2-17 歌词与封面的原生增强**（docs/80 D5）：beets lyrics/fetchart 插件
+      带出的歌词抓取与封面增强随全量解耦退役；播放器侧是否原生重建
+      （内置歌词来源、封面补全）待定，不在解耦批次范围内。
+      *出处：docs/80 §3/§4 D5。*
 
 ---
 

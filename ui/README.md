@@ -39,7 +39,7 @@ EQ 预设使用共享 Select，十个频段和三个宏观增益使用共享 Sli
 
 歌单编辑等待命令结果后关闭，失败保留草稿并显示错误，忙碌时不允许重复提交或关闭。动态歌单的改名和规则保存仍是两个顺序命令。
 
-推流周格保持连续拖选，每次新增一条时段，与星期/起止输入同步，最后统一保存。网格在窄窗内横向滚动，键盘方向键移动、Enter 添加；时间行保持单行并可局部滚动，受限文本支持 HH:MM 和结束 24:00。Beets 插件使用整行 Checkbox 标签，安装未知阶段使用不确定 Progress。
+推流周格保持连续拖选，每次新增一条时段，与星期/起止输入同步，最后统一保存。网格在窄窗内横向滚动，键盘方向键移动、Enter 添加；时间行保持单行并可局部滚动，受限文本支持 HH:MM 和结束 24:00。
 
 ## 源码预览
 
@@ -57,14 +57,14 @@ npm run dev:ui
 |---|---|
 | `backend=mock` | 强制 mock；省略时没有宿主标记也默认 mock |
 | `host=web` | mock 采用正式 Web 能力判定；显示推流和容器内目录输入，隐藏桌面音频配置 |
-| `page` | `home/library/playlist/albums/artists/album/artist/search/nowPlaying/settings/beets/live/broadcast`；推流需要 `host=web` |
+| `page` | `home/library/playlist/albums/artists/album/artist/search/nowPlaying/settings/live/broadcast`；推流需要 `host=web` |
 | `scene` | `standard` 默认；`long` 中英长文本；`empty` 空曲库/歌单/频道；`issues` 缺失节目来源；`runtime-error` 推流进程错误 |
 | `theme` / `lang` / `scale` | `dark/light`、`zh/en`、`90/100/110/125/150`；未指定时，带页面的场景为深色/中文/100% |
 | `lyrics=none` | 移除默认同步歌词样例；播放页默认装载一首歌，暂停在 24 秒 |
 | `gate=password` / `gate=token` | 真实登录组件的展示预览；输入 `preview` 进入应用，其他值显示错误，不请求认证或保存凭据 |
 | `delay` | 所有 mock 命令延迟，单位 ms，上限 3000，用于观察加载态 |
 | `failCmd` | 指定命令失败，如 `library_list`、`station_get` |
-| `beets=absent` / `missing=2` / `live=<url>` | 未安装 Beets、缺失位置提示、直播播放态 |
+| `missing=2` / `live=<url>` | 缺失位置提示、直播播放态 |
 
 示例：
 
@@ -73,7 +73,7 @@ npm run dev:ui
 - [Web 空曲库](http://localhost:1420/?backend=mock&host=web&page=library&scene=empty)。
 - [口令登录预览](http://localhost:1420/?backend=mock&host=web&page=library&gate=password)。
 
-搜索直达页不带查询；在顶栏输入后回车即可检查结果。Beets 子页、队列、EQ、菜单与模态从应用内入口进入。mock 不出真实声音、不执行 Liquidsoap、不提供可播放 HLS；频道状态用于 UI 检查。场景不会写回 mock 的设置和路由存储，应用外观镜像仍沿用正常行为。没有场景参数时使用普通 mock 的持久化设置和路由。
+搜索直达页不带查询；在顶栏输入后回车即可检查结果。队列、EQ、菜单与模态从应用内入口进入。mock 不出真实声音、不执行 Liquidsoap、不提供可播放 HLS；频道状态用于 UI 检查。场景不会写回 mock 的设置和路由存储，应用外观镜像仍沿用正常行为。没有场景参数时使用普通 mock 的持久化设置和路由。
 
 ## HTTP 联调
 
@@ -101,7 +101,7 @@ npm run audit:ui-styles
 
 浏览/播放回归覆盖搜索晚到响应与失败重试、独立 facet 加载、分页返回、键盘移除和排序、千首含重复项队列的虚拟化，以及 EQ 控件行为。另有 960×600、明暗主题、125/150% 缩放的七页布局矩阵；这些检查使用 mock，不验证真实音频输出。
 
-配置专项覆盖快捷键、父子禁用、确认初焦点/外点/Esc、原生表单提交、保存慢响应/失败/重试和周格连续拖选。配置布局矩阵覆盖设置、Beets 三子页、收听、频道工作台与两种登录，使用同样的 960×600 明暗放大场景；同时检查容器边界、gutter 实际值和周格刻度缩放。
+配置专项覆盖快捷键、父子禁用、确认初焦点/外点/Esc、原生表单提交、保存慢响应/失败/重试和周格连续拖选。配置布局矩阵覆盖设置、收听、频道工作台与两种登录，使用同样的 960×600 明暗放大场景；同时检查容器边界、gutter 实际值和周格刻度缩放。
 
 截图覆盖曲库、设置、频道工作台、播放页 × 明暗主题 × 960×600 / 1280×800 / 1440×900。`ui/test-results/ui-baseline/` 保存页面、队列/时段截图和 metrics.json，包括 viewport/DPR、token 与实际计算样式。这是当前界面取证，尚未建立自动截图差异阈值，也不等于页面设计已通过验收。
 

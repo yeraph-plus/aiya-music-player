@@ -173,6 +173,20 @@ bins 外置二进制链、install/uninstall 四道闸、build_bundle 套件包�
   流程），§1.1 目录表、§2.2 命令表收缩；docs/33 状态改 superseded-by 80；
   docs/35 账本登记 D5 遗留与本批收尾；README 相应段落更新。
   验收：check-style:strict 全绿，无悬空引用。
+  执行记录：C9/C10 重写为"与外部工具零集成"与"分发只含播放器自身"
+  （C12 发布基址覆盖随安装握手退役整条删除，约束编号止于 C11，§4.2
+  可注范围同步）；§1.1 目录表删 aiya-host-core/aiya-beets-client/
+  aiya-beets-store/protocol/ 四行，§1.2 依赖图与边界条目收缩为单家形态；
+  README 重写（功能/下载/架构/技术栈/Web 版五段去 beets，剩余零命中）；
+  crates/README crate 表与依赖清单收缩；contracts/README 退役标注；
+  src-tauri/README 删 beets 工具桥行；ui/README 删 Beets 页与 beets=absent
+  场景描述；preview.spec 页面清单 13→12（page=beets 经 RETIRED_PAGES 落
+  settings，负向守卫 route.spec 保留）。docs/33 状态改 superseded-by 80；
+  docs/35 登记本批收尾、P1 分发链节标注退役、P2-3/P2-4 标存档、新增
+  P2-17（歌词与封面原生替代）。验收：check-style:strict 0 命中（293 文件）；
+  仓库 grep 审计——beets 命中仅存于 beets-tool/、历史编号文档、退役机制
+  代码（zod 只读枚举 + RETIRED_PAGES + route.spec 负向守卫 + check-boundary
+  门禁本体）与 gitignored 本地生成物。
 
 ## 6. 总验收
 

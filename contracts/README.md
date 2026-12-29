@@ -3,8 +3,8 @@
 >
 > - **UI ⇄ 宿主**：Rust 类型是唯一来源，`npm run gen:types` 生成
 >   `ui/src/lib/ipc/generated/`，字段名由 `src-tauri/tests/dto_wire.rs` 锚定。
-> - **播放器 ⇄ beets 组件**：`beets-tool/protocol/v1.schema.json` 是真源，
->   本仓 `protocol/` 是镜像（见 `protocol/README.md`）。
+> - **播放器 ⇄ beets 组件**：该集成已整体退役（全量解耦），协议真源只在
+>   `beets-tool/` 内部，本仓不再有镜像。
 >
 > 留在这里只为保留当初的形状讨论，**不要照它实现**。
 
