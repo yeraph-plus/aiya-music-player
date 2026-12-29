@@ -45,13 +45,13 @@ REASON: str | None = None
 
 
 class XtractorError(Exception):
-    """跑不起来（没装插件 / 没配提取器 / 不是索引家）。消息直接给用户看。"""
+    """跑不起来（没装插件 / 没配提取器 / write:no 安全闸未钉）。消息直接给用户看。"""
 
 
 def _input_path(self, item) -> str:
     """用 `library.directory` 拼回绝对路径，而不是直接用 `item.path`。
 
-    ## 实测（beets 2.14.1，索引家 `directory` 指向曲库根）
+    ## 实测（beets 2.14.1，`directory` 指向曲库根）
 
     **`item.path` 也是相对**——
 
@@ -140,11 +140,14 @@ def run(argv: list[str]) -> int:
     # 外科式同步 xtractor 段（write:no + essentia_extractor + extractor_profile）
     cfg.ensure_config()
 
-    # 落盘自检：write 必须已钉成 no（用户手改成 yes 就拒绝跑，宁可不动手）
+    # 落盘自检：write 必须钉成 no（用户手改成 yes 就拒绝跑，宁可不动手）。
+    # write 键恰出现一次且取值 no：重复键（如手改残留）时 YAML 取后者，
+    # 只搜到 no 不代表生效，逐条列出才可信。
     section = cfg.xtractor_section_text((cfg.data_home() / "config.yaml").read_text(encoding="utf-8"))
-    if section is None or not re.search(r"^ {4}write: no$", section, re.MULTILINE):
+    write_vals = re.findall(r"^ {4}write:[ \t]*([^#\s]+)", section, re.MULTILINE) if section else []
+    if write_vals != ["no"]:
         raise XtractorError(
-            "config.yaml must pin xtractor.write: no before running: "
+            "config.yaml must pin xtractor.write: no (exactly once) before running: "
             "the plugin's default (yes) would write bpm back into the user's audio files. "
             "Re-run aiya-beets (ensure_config restores the section) or fix the file by hand."
         )

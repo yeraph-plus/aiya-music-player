@@ -370,6 +370,19 @@ try:
         strip_xt = lambda s: cfg._XTRACTOR_SECTION.sub("", s)
         assert strip_xt(fixed) == strip_xt(before_fix), "恢复段不该动别的行"
 
+        # 无尾随换行的手改文件（编辑器删了 EOF 换行）同样必须整段恢复：
+        # 段正则若吃不到最后一行，sub 会在新段尾部留下旧 `write: yes`
+        # 形成重复键（YAML 取后者 = 安全闸失效），恢复后段内 write 恰一个
+        tampered_eof = before_fix.replace("    write: no", "    write: yes", 1).rstrip("\n")
+        wb_cfg.write_text(tampered_eof, encoding="utf-8", newline="")
+        cfg.ensure_config(wb_home)
+        fixed_eof = wb_cfg.read_text(encoding="utf-8")
+        xt_eof = cfg.xtractor_section_text(fixed_eof)
+        assert xt_eof is not None, "无尾换行文件恢复后段必须仍在"
+        assert xt_eof.count("    write:") == 1 and "    write: no" in xt_eof, (
+            f"write 必须恰出现一次且为 no（重复键 = 闸失效）：\n{fixed_eof}"
+        )
+
         # xtractor 不在清单 → 段一个字都不动（残留段对 beets 无害，手删是用户的自由）
         (wb_home / "settings.json").write_text(
             json.dumps({"plugins": ["lyrics"]}), encoding="utf-8", newline="\n"

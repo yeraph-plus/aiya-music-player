@@ -482,7 +482,7 @@
     {
       "name": "embedart",
       "title": "封面写进文件",
-      "note": "把封面嵌进音频标签（改文件，索引家永不启用）",
+      "note": "把封面嵌进音频标签（改文件）",
       "builtin": true,
       "packages": [],
       "imports": [],
@@ -637,7 +637,7 @@
     {
       "name": "lastgenre",
       "title": "流派推断",
-      "note": "按标签/联网推断流派（索引步骤不应因此变慢）",
+      "note": "按标签/联网推断流派",
       "builtin": true,
       "packages": [],
       "imports": [],

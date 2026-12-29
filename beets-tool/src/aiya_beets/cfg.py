@@ -348,7 +348,9 @@ def _plugin_names(value: object) -> list[str]:
 
 # `xtractor:` 段（含行尾）：段头行 + 其后所有缩进行（4+ 空格）或空行。
 # 只认行首：注释掉的 `# xtractor:` 不算。段尾由下一个顶层键（无缩进）终止。
-_XTRACTOR_SECTION = re.compile(r"^xtractor:\n(?:[ \t]+.*\n|\n)*", re.MULTILINE)
+# 缩进行带 `\n?`：手编辑过的文件可能没有尾随换行，若最后一行吃不到，
+# sub 会在新段尾部留下旧行（重复键，YAML 取后者）——安全闸就漏了。
+_XTRACTOR_SECTION = re.compile(r"^xtractor:\n(?:[ \t]+.*\n?|\n)*", re.MULTILINE)
 
 
 def xtractor_section_text(text: str) -> str | None:

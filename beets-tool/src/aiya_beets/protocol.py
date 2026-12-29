@@ -30,7 +30,7 @@ MIN_CLIENT = PROTOCOL_VERSION
 # 影响它能不能自报身份**。外部宿主把 schema 的 sha256 与本值一比，立刻知道
 # 对面是同一版契约还是旧组件——不需要读文件、不需要额外命令。
 # 改了 schema 忘了改这里？`tests/protocol_contract.py` 会红（它手上真有文件）。
-SCHEMA_SHA256 = "b196754f2fd85b4111ea84ee537e27e8aa8bb4499cf9811803baea6bd016b509"
+SCHEMA_SHA256 = "68526db59adf19e452aaa7a5e0711987c3355424de6a59e88005bc599f524723"
 
 # 错误码（v2 冻结 11 个）
 #

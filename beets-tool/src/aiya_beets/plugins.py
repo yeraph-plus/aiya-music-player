@@ -18,17 +18,16 @@ sys.modules 会留下半成品，重试行为不可预测；而且导入有注�
 
 ## 为什么表在 JSON 里
 
-插件、二进制、市场目录的清单如果散在代码里（市场目录、默认清单、索引家
-白名单、依赖说明各一份），同一件事写四遍必然漂——
+插件、二进制的清单如果散在代码里（安装清单、包预置、强制参数、
+依赖说明各一份），同一件事写四遍必然漂——
 而且 `install.py` 与 `build_bundle.py` 各自不知道对方装了哪些包。
 
-唯一事实源是 `data/plugins.json`，五个消费方读同一份字节：
+唯一事实源是 `data/plugins.json`，四个消费方读同一份字节：
 
     plugins.py         → 三个派生视图（本模块）
     install.py         → --plugins a,b 拼 pip 命令
     build_bundle.py    → bundle:true 的包预置进免配置包
-    src-tauri/build.rs → include_str! 进二进制，UI 未装组件也能勾选
-    cfg.py             → 索引家白名单的强制参数与结构拒绝
+    cfg.py             → forced 插件的强制参数与落盘同步
 
 读取用 `importlib.resources` 而不是 `Path(__file__)`：`.pyz` 是 zip，
 `Path(__file__).parent/'data'` 在 zip 里 `is_file()` 恒 False——包形态下
@@ -348,12 +347,6 @@ def exe_path(dep: str) -> str | None:
                 if (local / name).is_file():
                     return str(local / name)
     return shutil.which(dep)
-
-
-def bin_target(dep: str) -> str | None:
-    """依赖名 → `bin/` 下的文件名（`ffmpeg` → `ffmpeg.exe`）。"""
-    spec = binary(dep)
-    return spec.target if spec else None
 
 
 def missing_binaries(deps: list[str]) -> list[str]:

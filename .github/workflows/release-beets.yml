@@ -84,8 +84,8 @@ jobs:
           beets-tool/.venv/Scripts/pip install -r beets-tool/requirements.lock
           beets-tool/.venv/Scripts/pip install -e "beets-tool[dev]"
 
-      # 表错一个键不会报错，只会让发布物里少一个插件、或者让索引家收进写盘
-      # 插件。所以打包前先过一遍表契约（负向用例也在里面）。
+      # 表错一个键不会报错，只会让发布物里少一个插件、或者把写盘插件收进
+      # 预置清单。所以打包前先过一遍表契约（负向用例也在里面）。
       - name: 插件表契约
         run: beets-tool/.venv/Scripts/python beets-tool/tests/catalog_contract.py
 
@@ -212,7 +212,7 @@ jobs:
           # 说明只写用途与现状，不写发布机制。
           $date = [System.TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'China Standard Time').ToString('yyyy-MM-dd')
           gh release create $tag --prerelease --title "beets portable（$date）" `
-            --notes "aiya-beets 独立 CLI 套件包（Windows x64）：自带 Python 解释器，预置歌词抓取、封面抓取、MusicBrainz 同步、音频特征插件与 Essentia 提取器，解压即用，不需要本机 Python。与主应用零集成（docs/80），手动下载解压，随包附 SHA256SUMS 供校验。包内工具版本 $env:BEETS_VERSION，serve 模式协议 v2。"
+            --notes "aiya-beets 独立 CLI 套件包（Windows x64）：自带 Python 解释器，预置歌词抓取、封面抓取、MusicBrainz 同步、音频特征插件与 Essentia 提取器，解压即用，不需要本机 Python。与主应用零集成（docs/80），手动下载解压，随包附 SHA256SUMS 供校验。包内工具版本 $env:BEETS_VERSION，serve 模式协议 v3。"
           if ($LASTEXITCODE -ne 0) { throw "创建 $tag 失败" }
           gh release upload $tag $files --clobber
           if ($LASTEXITCODE -ne 0) { throw "上传到 $tag 失败" }

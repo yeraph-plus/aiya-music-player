@@ -101,3 +101,4 @@ beets-tool/.runtime-linux/
 
 # 会话临时产物（patch 脚本/镜像拉取中间件等），与 .workbuddy 同类
 .aiya-tmp/
+beets-tool/.bundle-r7*/

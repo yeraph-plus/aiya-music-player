@@ -6,9 +6,10 @@
 // "物理分开、逻辑还黏着"。门禁的价值不在抓现行，在于让"想加"的那一刻
 // 先卡一下。
 //
-// 两道检查：
+// 三道检查：
 //   1. 已删除的旧 crate / 旧目录不许回来；
-//   2. 播放器核心链路（含宿主壳）的 Cargo.toml 不许出现 beets 工具依赖。
+//   2. 播放器核心链路（含宿主壳）的 Cargo.toml 不许出现 beets 工具依赖；
+//   3. workspace 成员清单里不许出现 beets crate。
 
 import { readFileSync, statSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';

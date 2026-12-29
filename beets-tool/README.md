@@ -30,7 +30,7 @@ PYTHONPATH=src python -m aiya_beets capabilities  # 机器读的能力三态
 （删安装产物，数据不动）、`bins`（补外部工具）、`xtractor`（算音频特征入库，
 不碰音频文件）、`version`。
 
-## 协议（v2）
+## 协议（v3）
 
 | 文件 | 角色 |
 |---|---|
@@ -87,12 +87,11 @@ venv 相反——venv 的 `pyvenv.cfg` 里 `home` 是指向系统 Python 的硬�
 .venv/Scripts/python tests/smoke_apply.py       # 5 场景：只写标签 / 复制 / 移动 / 目标冲突 / 取消
 .venv/Scripts/python tests/smoke_maint.py       # adopt / update / duplicates / move
 .venv/Scripts/python tests/protocol_contract.py # 契约：真实会话逐行验 schema（要 jsonschema）
-.venv/Scripts/python tests/config_contract.py   # 双家隔离契约（模板 / 闸 / 外科式同步）
+.venv/Scripts/python tests/config_contract.py   # 单家契约（模板 / 安全闸 / 外科式同步）
 .venv/Scripts/python tests/catalog_contract.py  # 插件目录三态
 .venv/Scripts/python tests/bins_contract.py     # 外置工具下载与校验
 .venv/Scripts/python tests/uninstall_contract.py # 卸载安全闸
 .venv/Scripts/python tests/smoke_lock.py        # 库文件锁
-.venv/Scripts/python tests/smoke_enrich.py      # 索引增强 / 查询
 ```
 
 契约类测试需要 `jsonschema`（只有它们需要，工具本身不依赖）：
@@ -119,7 +118,7 @@ docs/80 解耦后无代码引用，仅作样例库保留；里面是二进制 sq
 | `AIYA_BEETS_HOME` | **数据根**。工具把它翻译成 `BEETSDIR`（必须在 `import beets` **之前**，beets 导入时就把 config_dir 定死了）；锁文件、幂等登记簿、断点、外置工具落点都从它推导。与外部 `BEETSDIR` 不一致时拒绝启动 |
 | `AIYA_BEETS_DEST` | **整理落点**：workbench `directory` 行的来源 |
 | `AIYA_BEETS_BIN_DIR` | 外置工具目录覆盖（ffmpeg / Essentia 提取器 / SVM 模型）。缺省按 `AIYA_BEETS_HOME` 的上一级推 `{data_root}/beets-tool/bin` |
-| `AIYA_BEETS_PYTHON` | 指定解释器：tests/ 与插件安装器（`cmds/market.py`）用它覆盖 `sys.executable` |
+| `AIYA_BEETS_PYTHON` | 指定解释器：tests/ 与插件安装器用它覆盖 `sys.executable` |
 | `AIYA_BEETS_ONLINE` | `1` = 契约测试补验联网匹配场景 |
 | `AIYA_TEST_MUSIC` | 测试音源目录覆盖（仅 tests/） |
 

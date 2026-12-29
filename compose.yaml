@@ -28,7 +28,7 @@ services:
       - AIYA_ADMIN_PASSWORD=
       # 可选静态令牌（脚本/curl 场景；与登录会话并行的第二凭据）
       - AIYA_TOKEN=
-      # 数据根（SQLite + 封面缓存 + beets 索引目录的父级）
+      # 数据根（SQLite + 封面缓存）
       - AIYA_DATA_ROOT=/data
       # 曲库首启种子（仅全新库写入一次；此后曲库根以应用内配置为准，
       # 应用内增删的根重启不回填）。宿主把任意目录挂进容器后在应用里配路径；

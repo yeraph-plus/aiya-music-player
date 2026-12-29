@@ -1,7 +1,7 @@
 # 80 · beets 全量解耦计划（2026-12-29）
 
 类型：计划
-状态：closed（2026-12-29 R1–R6 全部执行，CI 全绿：R2/R3 run 52507167067、R4 run 52520182634、R5 run 52550855566、R6 run 52554823203；beets-v* tag 首发为独立发布动作，待执行，不影响批次关闭。剩余项见 docs/35）
+状态：closed（2026-12-29 R1–R6 全部执行 + R7 审查修复批，CI 全绿：R2/R3 run 52507167067、R4 run 52520182634、R5 run 52550855566、R6 run 52554823203；beets-v* tag 首发为独立发布动作，须在 dist 重打包后执行，不影响批次关闭。剩余项见 docs/35）
 关联：supersedes docs/33 的"beets 是增强"边界声明；承接 docs/35 收尾账本相关项；
 引用 51/53/54/55/58/73/79
 
@@ -183,10 +183,36 @@ bins 外置二进制链、install/uninstall 四道闸、build_bundle 套件包�
   场景描述；preview.spec 页面清单 13→12（page=beets 经 RETIRED_PAGES 落
   settings，负向守卫 route.spec 保留）。docs/33 状态改 superseded-by 80；
   docs/35 登记本批收尾、P1 分发链节标注退役、P2-3/P2-4 标存档、新增
-  P2-17（歌词与封面原生替代）。验收：check-style:strict 0 命中（293 文件）；
-  仓库 grep 审计——beets 命中仅存于 beets-tool/、历史编号文档、退役机制
-  代码（zod 只读枚举 + RETIRED_PAGES + route.spec 负向守卫 + check-boundary
-  门禁本体）与 gitignored 本地生成物。
+  P2-17（歌词与封面原生替代）。  验收：check-style:strict 0 命中（293 文件）；仓库 grep 审计——beets 命中
+  覆盖面（2026-12-30 R7 审查修正）：R6 当时的"仅存 beets-tool/与历史文档"
+  结论不成立，Docker 发布面有五处漏网（Dockerfile/compose.yaml/
+  docker-image.yml/.dockerignore/docker-beets 载体，见 R7）；其余命中为
+  退役机制代码（zod 只读枚举 + RETIRED_PAGES + route.spec 负向守卫 +
+  check-boundary 门禁本体）与本地生成物。
+- **R7 审查修复（2026-12-30 已执行）**：双代理全批审查后的修复批，三个
+  来源——①**Docker 发布面**（R2–R6 六批的漏网之鱼，CI 无 docker job 故
+  未暴露）：Dockerfile 删 `COPY protocol/`（build 必失败的 blocker）、删
+  beets-bundle 阶段与 `AIYA_BEETS_BUNDLE`（Rust 侧消费方已随 R2 删除）、
+  摘除提取器专用的 Qt5/ffmpeg/chromaprint apt 层；docker/beets/ 四件载体
+  （108MB，git 跟踪）随阶段删除；compose.yaml/docker-image.yml/
+  .dockerignore 旧叙事改写。②**beets-tool 安全与文案**：cfg.py
+  `_XTRACTOR_SECTION` 正则加 `\n?`（无尾随换行的手改文件必须整段恢复，
+  否则 sub 残留旧 `write: yes` 成重复键、YAML 取后者 = 安全闸失效）；
+  xtractor.py 落盘自检从"搜到 write: no"加固为"write 键恰一次且取值
+  no"（重复键防御）；config_contract [9] 补无尾换行篡改负向用例；
+  doctor 的 missing_deps 计数改读 `missingDeps`（原键名打错恒显 0）；
+  schema 清无生产者残留（Stage -= pluginInstall、Session 前缀 -= plug，
+  市场实现 2026-11-13 删命令时的漏网）、description 计数与镜像叙事清账
+  （15→11 / 20→16 / $id v2→v3），SCHEMA_SHA256 重算
+  （68526db59adf19e452aaa7a5e0711987c3355424de6a59e88005bc599f524723）；
+  README 删 smoke_enrich/market.py 引用与双家叙事；src 内"索引家"注释
+  残留 6 处清账；plugins.py 删无调用方的 bin_target；cli serve help 与
+  release notes 协议版本对齐 v3。③**登记修正**：check-boundary 头注
+  两道→三道；本文件 R6 审计结论修正。验收：beets-tool 八项测试 +
+  comment-gov 全绿（含新增负向用例）；dist 重新 build_bundle（旧包是
+  R5 前代码，按现状发 tag 会把双家逻辑发出去）。
+  遗留：docker build 全链路本地无验证手段，首次 container-v* tag 时由
+  docker-image.yml 实测。
 
 ## 6. 总验收
 

@@ -167,7 +167,7 @@ def serve() -> int:
     open_protocol_stream()
 
     # 配置准备已提前到 `cli.main`（apply_env 之后、import beets 之前）：那里同时服务
-    # status/capabilities/doctor，四条命令看到的是同一份事实。这里不再补一次——index 家每次都会重渲染，重复调用只会制造两份时机。
+    # status/capabilities/doctor，四条命令看到的是同一份事实。这里不再补一次——重复调用只会制造两份时机。
 
     try:
         import beets  # noqa: F401

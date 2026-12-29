@@ -1,7 +1,7 @@
-# 构建上下文瘦身：镜像构建需要 crates/、src-tauri 的清单、前端源码、
-# host-core 的 include_str 数据（beets-tool 的插件表、protocol 镜像），以及
-# beets 套件包构建阶段的全量 beets-tool 源（tools/build_bundle.py、third-party
-# 许可全文、requirements.lock）与 docker/beets/ 的提取器（docs/67）。
+# 构建上下文瘦身：镜像构建只需要 crates/、src-tauri 清单、前端源码与
+# docker/ 下的 liquidsoap worker 脚本。beets 集成退役（docs/80）后不再需要
+# beets-tool 源、protocol 镜像与 docker/beets/ 载体；beets-tool 的忽略项
+# 保留为无害瘦身（本地 .venv / dist / tests 不进上下文）。
 target/
 ui/node_modules/
 ui/dist/

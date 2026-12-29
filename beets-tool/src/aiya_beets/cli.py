@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", action="version", version=f"aiya-beets {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("serve", help="stdio NDJSON server (protocol v2; what external hosts use)")
+    sub.add_parser("serve", help="stdio NDJSON server (protocol v3; what external hosts use)")
     sub.add_parser("status", help="print the environment check JSON")
     sub.add_parser("capabilities", help="print the plugin three-state JSON")
     sub.add_parser("doctor", help="human-readable health report")
@@ -241,6 +241,6 @@ def _doctor() -> int:
         print(f"{line}   ({mark})")
     counts = data["pluginSummary"]
     print(f"  total: ready {counts.get('ready', 0)} / "
-          f"missing_deps {counts.get('missing_deps', 0)} / "
+          f"missing_deps {counts.get('missingDeps', 0)} / "
           f"unavailable {counts.get('unavailable', 0)}")
     return 0
