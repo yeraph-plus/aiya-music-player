@@ -107,13 +107,11 @@ test('一级路由逐个可达 + 侧栏高亮恰好一个', async ({ page }) => 
     // 专辑/艺人是侧栏一级项
     { via: 'nav', text: '专辑', title: '专辑' },
     { via: 'nav', text: '艺人', title: '艺人' },
-    // beets 是独立页
-    { via: 'nav', text: 'Beets', title: 'Beets' },
     // 直播页（路由 live）：侧栏文字与页内 h1 必须一致，否则这条断言
     // 会变成"文字对上了但点的是另一页"。
     { via: 'nav', text: '直播', title: '直播' },
     { via: 'playlist', text: '', title: '' }, // 标题动态取歌单名
-    // 底部工具组的缺席由「侧栏底部工具组只剩两项」那条用例专守
+    // 底部工具组的缺席由「侧栏底部工具组只剩设置」那条用例专守
     { via: 'nav', text: '设置', title: '设置' }, // 设置页是单页平铺，标题固定
     // 正在播放页放最后**：那一页侧栏整体退出，留在它上面时
     // 后面任何一次 `.sidebar .nav-item` 点击都会"element is not visible"。
@@ -164,15 +162,14 @@ async function openLibrarySettings(page: Page): Promise<void> {
   await expect(page.locator('.main h1')).toHaveText('设置');
 }
 
-test('2026-10-30：侧栏底部工具组只剩「Beets / 设置」两项', async ({ page }) => {
+test('2026-10-30：侧栏底部工具组只剩「设置」一项', async ({ page }) => {
   await page.goto('/');
   // 侧栏不再有「扫描入库」入口：其能力已并入设置页「曲库」组——
   // 席位留着就是死链接。
   await expect(page.locator('.sidebar .nav-item', { hasText: '扫描入库' })).toHaveCount(0);
   const footer = page.locator('.sidebar .sidebar-footer .nav-item');
-  await expect(footer).toHaveCount(2);
-  await expect(footer.nth(0)).toHaveText('Beets');
-  await expect(footer.nth(1)).toHaveText('设置');
+  await expect(footer).toHaveCount(1);
+  await expect(footer.nth(0)).toHaveText('设置');
 });
 
 test('2026-10-30：首页「位置缺失」告警 → 设置页曲库组（滚过去 + 高亮那一组）', async ({
@@ -333,151 +330,6 @@ test('设置页「曲库」组：统计卡 + 曲库卡片；beets 段与诊断�
   // 清空播放历史按钮随迁在曲库卡的动作行
   await page.locator('.text-tab', { hasText: '曲库' }).click();
   await expect(page.getByRole('button', { name: '清空播放历史' })).toBeVisible();
-});
-
-test('docs/48：Beets 是侧栏独立的一页（可达 + 高亮恰好一个）', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('.sidebar .nav-item', { hasText: 'Beets' }).click();
-  await expect(page.locator('.main h1')).toHaveText('Beets');
-  expect(await activeSidebar(page)).toEqual(['Beets']);
-  // 装了组件就有查询区——这一页的主体就是查询
-  await expect(page.getByRole('button', { name: '查询' })).toBeVisible();
-});
-
-test('docs/48：未装 beets 时 Beets 页只给两条安装路线，不出查询区', async ({ page }) => {
-  // `?beets=absent` 让 mock 的 beets_status 报 found:false（mock 有未装形态）。
-  await page.goto('/?beets=absent');
-  await page.locator('.sidebar .nav-item', { hasText: 'Beets' }).click();
-
-  const main = page.locator('.main');
-  // 未安装状态在页头 meta 说明（一行「未安装」，详细解释归安装页）
-  await expect(main).toContainText('未安装');
-  // 两张平级卡、各占一行（预配置环境 + 下载安装）；本机安装路线
-  // （Python 探测链）不在此页呈现
-  await expect(main.getByRole('button', { name: /下载并安装/ })).toBeVisible();
-  await expect(main.locator('section.beets-panel').filter({ hasText: '预配置环境' })).toHaveCount(1);
-  await expect(main).not.toContainText('本机安装');
-  await expect(main).not.toContainText('重新检测');
-
-  // 没装就没有查询入口。导入面板 / 维护四件套都不在；插件市场的后端实现
-  await expect(main.getByRole('button', { name: '查询' })).toHaveCount(0);
-  await expect(main.getByRole('heading', { name: '导入新文件夹' })).toHaveCount(0);
-  await expect(main.locator('.maint-fold')).toHaveCount(0);
-  await expect(main.locator('.market-fold')).toHaveCount(0);
-});
-
-test('docs/51：安装页给出插件勾选与卸载入口（卸载只删组件）', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('.sidebar .nav-item', { hasText: 'Beets' }).click();
-  await page.locator('.main .text-tab', { hasText: '安装' }).click();
-
-  const main = page.locator('.main');
-  // 内嵌插件表不依赖已装组件（`beets_plugin_table` 读的是编译期 JSON），
-  // 所以勾选清单现在就应该在——否则用户没法在安装前决定要什么
-  await expect(main.locator('.pick').getByRole('checkbox')).toHaveCount(4);
-  await expect(main).toContainText('beautifulsoup4>=4.12,<5');
-  // 依赖"另下"提示已删：脚本自己下载，装前不再罗列缺什么
-  await expect(main).not.toContainText('另下');
-
-  // 卸载是两段式：先「卸载组件」，点了才出「确认卸载」。
-  // 破坏性操作不该一次点击就执行
-  await expect(main.getByRole('button', { name: '确认卸载' })).toHaveCount(0);
-  await main.getByRole('button', { name: '删除组件' }).click();
-  await expect(page.getByRole('alertdialog').getByRole('button', { name: '确认删除' })).toBeVisible();
-  // 文案必须写明数据不动——这是卸载唯一容易误解的地方
-  await expect(main).toContainText('曲库与分析库');
-});
-
-test('docs/48：查询 → 未入库行不可选 → 全选存为歌单', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('.sidebar .nav-item', { hasText: 'Beets' }).click();
-
-  // 不加条件 = 全库。mock 在末尾挂了一条"只在整理库里有"的条目，
-  // 用来演"未入库"这一行——那条分支否则只有真机能看见
-  await page.getByRole('button', { name: '查询' }).click();
-  const rows = page.locator('.result-panel .row');
-  await expect(rows.first()).toBeVisible();
-
-  const missing = page.locator('.result-panel .row.missing');
-  await expect(missing).toHaveCount(1);
-  await expect(missing).toContainText('未入库');
-  // 未入库的行勾不了：勾了也进不去歌单，那种"能点但无效"是最差的形态
-  await expect(missing.getByRole('checkbox')).toBeDisabled();
-
-  // 全选只覆盖已入库的行
-  await page.getByRole('checkbox', { name: '全选本页已入库的曲目' }).click();
-  const total = await rows.count();
-  await expect(page.locator('.result-bar')).toContainText(`已选 ${total - 1} 首`);
-
-  // 存为歌单：同名合并（后端按名字派生 id），所以不会建出第二份
-  await page.getByRole('button', { name: '存为歌单' }).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  await dialog.locator('input[type="text"]').fill('Beets 精选');
-  await dialog.getByRole('button', { name: '保存' }).click();
-
-  await expect(page.locator('.k-toast')).toContainText('已存为歌单');
-  await expect(page.locator('.sidebar .playlist-item', { hasText: 'Beets 精选' })).toHaveCount(1);
-  // 存完清空选择、按钮回到禁用（防重复点出一份一样的）
-  await expect(page.getByRole('button', { name: '存为歌单' })).toBeDisabled();
-});
-
-test('docs/49：Beets 拆成 安装/分析/整理 三个子页，各自只放自己的东西', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('.sidebar .nav-item', { hasText: 'Beets' }).click();
-
-  const main = page.locator('.main');
-  const tabs = main.locator('.text-tab');
-  await expect(tabs).toHaveCount(3);
-  await expect(tabs.nth(0)).toHaveText('安装');
-  await expect(tabs.nth(1)).toHaveText('分析');
-  await expect(tabs.nth(2)).toHaveText('整理');
-
-  // 默认停在「分析」：装好的人占多数，每次先看安装说明是无用的
-  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
-  await expect(main.getByRole('button', { name: '查询' })).toBeVisible();
-  await expect(main).not.toContainText('待整理目录');
-
-  // 安装页：装后状态卡（单轨 = 预配置环境），且不该再出现查询区
-  await tabs.nth(0).click();
-  await expect(main).toContainText('预配置环境');
-  await expect(main).toContainText('入口来源');
-  await expect(main.getByRole('button', { name: '查询' })).toHaveCount(0);
-
-  // 整理页：三个目录各一张卡，读（查询）在这里不该出现
-  await tabs.nth(2).click();
-  await expect(main).toContainText('待整理目录');
-  await expect(main).toContainText('整理落点');
-  await expect(main.getByRole('button', { name: '查询' })).toHaveCount(0);
-});
-
-test('docs/49：整理链路 待整理目录 → 预览 → 应用所选 → 汇总', async ({ page }) => {
-  await page.goto('/');
-  await page.locator('.sidebar .nav-item', { hasText: 'Beets' }).click();
-  await page.locator('.main .text-tab', { hasText: '整理' }).click();
-
-  const main = page.locator('.main');
-
-  // 没设待整理目录 → 「开始整理」禁用（按钮在，但按不动；不是消失）
-  const start = main.getByRole('button', { name: /开始整理/ });
-  await expect(start).toBeDisabled();
-
-  // 选目录走 pick_folder（纯选择器，不写曲库根）；mock 回一个曲库外的路径。
-  // 两张卡（待整理 / 落点）都会出现路径，所以定位取第一张卡的
-  await main.getByRole('button', { name: '选择待整理目录' }).click();
-  await expect(main.locator('.beets-path').first()).toContainText('inbox');
-  await expect(start).toBeEnabled();
-
-  // 预览：mock 发两张专辑（一张高置信默认选中、一张低置信默认跳过）
-  await start.click();
-  await expect(main.locator('.album-card')).toHaveCount(2);
-  // 低置信不默认勾选：所以只有 1 张会被写
-  await expect(main.getByRole('button', { name: /应用所选（1 张）/ })).toBeVisible();
-
-  // 应用：走 applied → applyDone，汇总出现且按钮解锁
-  await main.getByRole('button', { name: /应用所选/ }).click();
-  await expect(main).toContainText('已应用 1 张');
-  await expect(main).toContainText('跳过 1 张');
 });
 
 test('docs/40 二轮：动态歌单模态框（Switch → 条件模式行 → 创建动态歌单）', async ({ page }) => {
@@ -680,7 +532,7 @@ test('桌面宿主恢复推流路由时回到纯收听页', async ({page}) => {
   await page.goto('/');
   await expect(page.locator('.main h1')).toHaveText('直播');
   expect(await activeSidebar(page)).toEqual(['直播']);
-  await expect(page.locator('.sidebar-footer .nav-item')).toHaveText(['Beets','设置']);
+  await expect(page.locator('.sidebar-footer .nav-item')).toHaveText(['设置']);
   await expect(page.locator('.live-tabs, .station')).toHaveCount(0);
   expect(stationCalls).toEqual([]);
 });

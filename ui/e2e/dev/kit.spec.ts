@@ -61,24 +61,6 @@ test('登录 Field 可访问，原生表单回车只提交一次', async ({ page
   await expect(page.getByRole('heading', {name:'全部曲目',exact:true})).toBeVisible();
 });
 
-test('Beets Tabs 关联面板并支持方向键，设置锚点保留导航语义', async ({ page }) => {
-  await page.goto('/?backend=mock&page=beets');
-  const analyze = page.getByRole('tab', {name:'分析', exact:true});
-  await expect(analyze).toHaveAttribute('aria-selected', 'true');
-  const id = await analyze.getAttribute('aria-controls');
-  await expect(page.getByRole('tabpanel', {name:'分析', exact:true})).toHaveAttribute('id', id!);
-  await analyze.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', {name:'整理', exact:true})).toBeFocused();
-  await expect(page.getByRole('tabpanel', {name:'整理', exact:true})).toBeVisible();
-  await page.goto('/?backend=mock&page=beets&beets=absent');
-  await expect(page.getByRole('tab', {name:'分析', exact:true})).toBeDisabled();
-  await expect(page.getByRole('tab', {name:'整理', exact:true})).toBeDisabled();
-  await page.goto('/?backend=mock&page=settings');
-  await expect(page.getByRole('tablist')).toHaveCount(0);
-  await expect(page.locator('.settings-page nav')).toBeVisible();
-});
-
 test('非模态抽屉保留底栏控制，Tooltip 不截断 Esc', async ({ page }) => {
   await page.goto('/?backend=mock&page=nowPlaying');
   const trigger = page.locator('footer.player').getByRole('button', {name:/播放队列/});

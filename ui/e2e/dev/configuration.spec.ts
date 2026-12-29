@@ -115,23 +115,6 @@ test('周视图连续拖选、间隙命中、键盘与 24:00 输入同步且一�
   await expect(slots).toHaveCount(before + 3);
 });
 
-test('Beets 插件使用整行标签和 Bits 勾选，删除组件使用确认弹窗', async ({ page }) => {
-  await page.goto('/?backend=mock&page=beets');
-  await page.getByRole('tab', { name: '安装', exact: true }).click();
-  const checks = page.locator('.pick').getByRole('checkbox');
-  await expect(checks).toHaveCount(4);
-  const editable = page.locator('.pick label').filter({ has: page.locator('button:not(:disabled)') }).first();
-  const box = editable.getByRole('checkbox');
-  const before = await box.getAttribute('aria-checked');
-  await editable.locator('.pick-title').click();
-  await expect(box).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true');
-  await page.getByRole('button', { name: '删除组件', exact: true }).click();
-  const alert = page.getByRole('alertdialog');
-  await expect(alert.getByRole('button', { name: '取消', exact: true })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: '删除组件', exact: true })).toBeFocused();
-});
-
 test('歌单慢保存只提交一次，忙碌时不能关闭或修改，完成后关闭', async ({ page }) => {
   await page.goto('/?backend=mock&page=library');
   await expect(page.locator('.list .row').first()).toBeVisible();
@@ -239,7 +222,7 @@ for (const theme of ['dark', 'light']) for (const scale of [125, 150]) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const lang = theme === 'dark' ? 'zh' : 'en';
     const prefix = `/?backend=mock&host=web&theme=${theme}&lang=${lang}&scale=${scale}&scene=long`;
-    for (const route of ['settings', 'beets', 'live', 'broadcast']) {
+    for (const route of ['settings', 'live', 'broadcast']) {
       await page.goto(`${prefix}&page=${route}`);
       await expect(page.locator('.main')).toBeVisible();
       if (route === 'settings') {
@@ -247,18 +230,6 @@ for (const theme of ['dark', 'light']) for (const scale of [125, 150]) {
         await page.getByRole('button', { name: lang === 'zh' ? '外观' : 'Appearance', exact: true }).click();
         const overflow = await page.locator('.setting-row').evaluateAll(nodes => nodes.filter(n => n.scrollWidth > n.clientWidth + 2).map(n => n.textContent));
         expect(overflow).toEqual([]);
-      }
-      if (route === 'beets') {
-        await page.getByRole('tab', { name: lang === 'zh' ? '安装' : 'Install', exact: true }).click();
-        await expect(page.locator('.pick').getByRole('checkbox')).toHaveCount(4);
-        await page.screenshot({ path: info.outputPath('beets-install.png') });
-        await page.getByRole('tab', { name: lang === 'zh' ? '分析' : 'Analyze', exact: true }).click();
-        await page.getByRole('button', { name: /添加条件|Add condition/ }).click();
-        const clipped = await page.locator('.beets-panel').evaluateAll(nodes => nodes.filter(n => n.scrollWidth > n.clientWidth + 2).map(n => n.className));
-        expect(clipped).toEqual([]);
-        await page.screenshot({ path: info.outputPath('beets-analyze.png') });
-        await page.getByRole('tab', { name: lang === 'zh' ? '整理' : 'Organize', exact: true }).click();
-        expect(await page.locator('.beets-panel').evaluateAll(nodes => nodes.filter(n => n.scrollWidth > n.clientWidth + 2).map(n => n.className))).toEqual([]);
       }
       if (route === 'live') {
         await expect(page.locator('.live')).toHaveCSS('padding-left', `${22 * scale / 100}px`);
