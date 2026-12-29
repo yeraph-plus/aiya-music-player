@@ -52,8 +52,7 @@ pub struct ServerState {
     pub settings: Mutex<serde_json::Value>,
 }
 
-impl ServerState {
-}
+impl ServerState {}
 
 pub fn db_lock(st: &ServerState) -> std::sync::MutexGuard<'_, DbHandle> {
     st.db

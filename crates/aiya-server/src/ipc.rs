@@ -219,6 +219,14 @@ where
 
 /* ---- 调度主体 ---- */
 
+async fn dispatch(
+    st: &std::sync::Arc<ServerState>,
+    cmd: &str,
+    a: &Value,
+    accept_language: Option<&str>,
+) -> Result<Value, ApiError> {
+    match cmd {
+        /* ---- app ---- */
         "app_info" => ok(json!({
             "dataDir": st.db_path.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
         })),
@@ -1356,6 +1364,8 @@ where
             )
         }
         other => Err(ApiError::not_found(format!("no route for {other}"))),
+    }
+}
 
 /* ---- 小工具 ---- */
 
