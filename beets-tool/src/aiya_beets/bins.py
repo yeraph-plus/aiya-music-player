@@ -82,8 +82,8 @@ class BinError(Exception):
 def bin_dir(home: Path | None = None) -> Path | None:
     """`{data_root}/beets-tool/bin`。
 
-    数据根从 `AIYA_BEETS_HOME` 推（它的上一级就是 `{data_root}`，两个家都在
-    同一层：`beets/`、`beets-index/`、`beets-tool/`）。刻意**不**用
+    数据根从 `AIYA_BEETS_HOME` 推（它的上一级就是 `{data_root}`，工具自己
+    的目录是同层的 `beets-tool/`）。刻意**不**用
     `cfg.data_home()`：那条路在没有环境变量时会 `import beets` 去问默认配置目录，
     而本函数要在 `import beets` 之前就能回答。
 

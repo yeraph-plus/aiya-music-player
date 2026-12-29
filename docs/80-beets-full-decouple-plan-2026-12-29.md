@@ -151,10 +151,24 @@ bins 外置二进制链、install/uninstall 四道闸、build_bundle 套件包�
   负向验证三组（旧目录/members/crate 依赖）各拦 + 撤销恢复实测通过；
   beets-tool/README.md 的 npm 命令引用改为本目录直接调用（脚本下线的
   直接后果）；仓库 AGENTS.md §2.2 命令表与 §2.3 基线描述同步。
-- **R5 beets-tool 独立 CLI 化**：按 D3/D4/D6 改造入口与发布物；
+- **R5 beets-tool 独立 CLI 化（2026-12-29 已执行）**：按 D3/D4/D6 改造入口与发布物；
   `release-beets.yml` 改为 CLI 包发布，冒烟改为 CLI 自检（安装链九项
   冒烟中仅保留 CLI 自身仍成立的项）。验收：CI 产物下载解压后 CLI 自检
   通过；`beets-v*` 首个 tag 实发一版。
+  执行记录：索引家整体退役（cfg.py 双家模板/自检闸/占位目录/口径重建删，
+  `AIYA_BEETS_PROFILE` 概念退场）；enrich/query/fields/index_import 协议
+  命令与 enrichItem/enrichDone/indexDone 事件、QueryRule/Stage enr+idx/
+  Session 前缀同步收缩（schema 3 无对端，版本号不因收缩而变，SCHEMA_SHA256
+  重算）；cmds/enrich.py、cmds/query.py、tests/smoke_enrich.py 删除。
+  **Essentia 保留**（用户拍板）：xtractor 改挂 workbench 家——plugins.json
+  `indexForced` 泛化为 `forced`（schema 2→3，仅 xtractor 保留 write:no 安全
+  闸），cfg 渲染/ensure_config 外科式同步 `xtractor:` 段（write:no +
+  essentia_extractor 绝对路径 + 提取档位），xtractor 命令跑前对落盘结果
+  自检 write:no；特征入库可查询、音频文件永不回写。config_contract 重写
+  为单家契约（10 组），catalog_contract 改 forced 语义；本地八项测试 +
+  comment-gov 全绿（本机重建 beets-tool/.venv，Python 3.13）。release
+  notes 与工作流/README 去宿主握手叙事，改手动下载解压。beets-v* tag
+  首发待用户执行（发布是不可撤销动作）。
 - **R6 文档收尾**：AGENTS.md §3 C9/C10/C12 重写为"无集成"约束（§5.3
   流程），§1.1 目录表、§2.2 命令表收缩；docs/33 状态改 superseded-by 80；
   docs/35 账本登记 D5 遗留与本批收尾；README 相应段落更新。

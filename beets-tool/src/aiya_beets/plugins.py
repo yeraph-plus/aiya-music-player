@@ -125,23 +125,20 @@ class BinarySpec:
 
 
 @dataclass(frozen=True)
-class IndexPluginSpec:
-    """索引家（DB1）允许的插件：**名字 + 强制参数 + 写盘标志**三元组。
+class ForcedPluginSpec:
+    """带强制参数的插件：**名字 + 强制参数 + 写盘标志**三元组。
 
     ## 为什么不能只有名字
 
-    白名单只写名字，挡不住"插件默认值自己写盘"这件事。实测：
-    `xtractor` 的 `write` 默认就是 `yes`，命中即 `item.try_write()` 把 bpm
-    写回音频文件——一句话就破掉"索引家永不改文件"的前提，而且没有任何报错。
+    有些插件"默认值自己写盘"：实测 `xtractor` 的 `write` 默认就是 `yes`，
+    命中即 `item.try_write()` 把 bpm 写回音频文件——用户音频被改却没有任何
+    报错。所以这类插件启用时必须由表里的 `forced` 把键压住：渲染配置时把
+    这些键值原样写进 config.yaml，xtractor 命令运行前再反向断言一次。
+    「默认会写盘」的插件其 `forced` 必须把 `write` 压成 `no`，
+    由契约测试守着这条不变量。
 
-    所以每个条目必须带 `forced`：渲染配置时把这些键值原样写进 config.yaml，
-    渲染后再由 `cfg.verify_config` 反向断言。`writes_files=True` 的插件
-    永远不许出现在索引家（`embedart` / `convert` / `scrub` 属这一类），
-    由白名单结构本身拒绝，而不是靠调用方记得别加。
-
-    在 JSON 里这一条表达为「有 `indexForced` 才可能进 `profiles.index`」，
-    并由契约测试守着两条不变量：白名单里的人必须有 `indexForced`，
-    且「默认会写盘」的插件其 `indexForced` 必须把 `write` 压成 `no`。
+    在 JSON 里表达为条目上的 `forced` 字段；没有该字段的插件渲染时不追加
+    任何段，用户配置完全作主。
     """
 
     name: str
@@ -231,22 +228,21 @@ DEFAULT_PLUGINS: tuple[PluginSpec, ...] = tuple(
     for name in (catalog()["profiles"]["workbench"])
 )
 
-INDEX_PLUGINS: tuple[IndexPluginSpec, ...] = tuple(
-    IndexPluginSpec(
+FORCED_PLUGINS: tuple[ForcedPluginSpec, ...] = tuple(
+    ForcedPluginSpec(
         name=item["name"],
-        forced=tuple(item.get("indexForced", {}).items()),
-        # 有 indexForced 才可能在白名单里；只要带了写盘能力，就必须由
-        # indexForced 显式压住（契约测试守着，这里再兜一次运行期）
-        writes_files=bool(item.get("writes")) and "write" not in item.get("indexForced", {}),
+        forced=tuple(item.get("forced", {}).items()),
+        # 有 forced 才受强制参数约束；只要带了写盘能力，就必须由
+        # forced 显式压住（契约测试守着，这里再兜一次运行期）
+        writes_files=bool(item.get("writes")) and "write" not in item.get("forced", {}),
         needs_network=bool(item.get("network")),
         needs_exe=tuple(item.get("exe", ())),
         note=item.get("note", ""),
     )
     for item in entries()
-    if item.get("indexForced") is not None
+    if item.get("forced") is not None
 )
 
-INDEX_DEFAULT_PLUGINS: tuple[str, ...] = tuple(catalog()["profiles"]["index"])
 WORKBENCH_DEFAULT_PLUGINS: tuple[str, ...] = tuple(catalog()["profiles"]["workbench"])
 
 # beets 内置但**应用功能依赖**的插件（required: true）：不随用户的勾选集
@@ -400,9 +396,9 @@ def find_market_spec(name: str) -> MarketSpec | None:
     return None
 
 
-def find_index_plugin(name: str) -> IndexPluginSpec | None:
-    """按名字查索引家白名单。"""
-    for spec in INDEX_PLUGINS:
+def find_forced_plugin(name: str) -> ForcedPluginSpec | None:
+    """按名字查强制参数规格（没有 forced 字段的插件返回 None）。"""
+    for spec in FORCED_PLUGINS:
         if spec.name == name:
             return spec
     return None

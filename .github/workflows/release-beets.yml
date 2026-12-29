@@ -1,20 +1,18 @@
-# beets 侧独立发布：只发 Windows 的免配置套件包 + 安装器
+# beets 侧独立发布：只发 Windows 的免配置套件包
 #
-# ## 为什么从 release.yml 拆出来（docs/51 §3.3）
+# ## 为什么独立发布（docs/51 §3.3，docs/80 R5 维持）
 #
-# 原先 beets 的两个产物跟在播放器 release 里一起打，带来两个问题：
-#   1. beets 的改动（插件表、依赖、打包脚本）必须等一次播放器发版才能上线；
-#   2. 宿主原先写死 `releases/latest/download`，两个发布节奏互相踩——单独发
-#      beets 会让 `latest` 指过去，而播放器 release 不带 beets 资产时又 404。
+# beets 改动（插件表、依赖、打包脚本）不该等主应用发版才能上线；两条发布
+# 节奏完全解耦。docs/80 解耦后主应用不再下载、安装、校验这个包——它是
+# **独立 CLI 发布物**，用户手动下载解压使用。
 #
 # 拆开之后：本工作流只产出 `aiya-beets-*`，只有**一条固定通道**，没有版本
 # 分支（2026-10-31 拍板：外围包手动发布、每次更新都要整套实测，版本 release
 # 只会积灰）——推新删旧，`beets-portable` 这一条 release 永远是最新发布：
 #
-#   · release 标 `--prerelease`：GitHub 的 "Latest" 徽章永远只落在播放器
+#   · release 标 `--prerelease`：GitHub 的 "Latest" 徽章永远只落在主应用
 #     release 上（起用 "latest" 之类的标注容易误导）。
-#   · 宿主常量指向 `releases/download/beets-portable/...`，固定 URL、零 API
-#     查询，与播放器发布完全解耦。
+#   · 固定 URL `releases/download/beets-portable/...`，零 API 查询。
 #
 # ## 触发方式
 #
@@ -25,11 +23,11 @@
 #
 # ## 只发 Windows
 #
-# 应用当前只规划 Windows（2026-10-27 拍板）。脚本里留了 `--runtime` 口子，
+# 主应用当前只规划 Windows（2026-10-27 拍板）。脚本里留了 `--runtime` 口子，
 # 但这里不矩阵化——发一个没验证过的平台发布物，比不发更糟。
 #
 # ## 签名：不做（2026-10-27 拍板）
-# 与播放器一致：未签名，用户首次运行由 SmartScreen 提示"未知发布者"。
+# 与主应用一致：未签名，用户首次运行由 SmartScreen 提示"未知发布者"。
 
 name: Release · beets 套件包
 
@@ -97,7 +95,7 @@ jobs:
       # A 轨安装器（build_installer.py 产 .pyz）已退役：通道契约只剩
       # beets-portable-win-x64.zip（beets.rs AssetKind 仅 Bundle 一档）。
 
-      # 名字错了宿主就 404，所以在这里硬校验一次。
+      # 名字错了下载链接就 404，所以在这里硬校验一次。
       # 套件包的体积下限同时是"外置工具进没进包"的粗门禁：Essentia Gaia 构建
       # （exe+Qt5Core）与 12 件 SVM 模型（解出 ~43MB）占了包体的大头，丢了它们
       # 体积会掉到 55MB 以下（docs/54；2026-10-31 起 highlevel 随包）。
@@ -114,9 +112,8 @@ jobs:
             Write-Host ("{0}  {1:N0} KB" -f $f, ($len / 1KB))
           }
 
-      # 宿主下载发布物后会比对 sha256（beets.rs verify_checksum，发布前审查
-      # P1-6）：清单缺失时宿主拒绝安装。标准 sha256sum 两空格格式（二进制模式），
-      # 宿主按行尾文件名精确匹配。
+      # 附 SHA256SUMS 供使用者校验完整性（主应用已不再消费发布物）。标准
+      # sha256sum 两空格格式（二进制模式），按行尾文件名精确匹配。
       - name: 生成 SHA256SUMS
         run: |
           $files = @("beets-portable-win-x64.zip")
@@ -128,8 +125,8 @@ jobs:
           Get-Content "beets-tool/dist/SHA256SUMS"
 
       # "免配置"是可验证的：解开包，用**包里的**解释器 import 预置插件的模块，
-      # 再按宿主真实的布局（{data_root}\beets-tool\bundle）让它自己找 bin/ 里的
-      # 外置工具——xtractor 能不能用，取决于这一步（docs/54）。
+      # 再按推荐的目录布局（{数据根}\beets-tool\bundle，工具按这个形状推 bin/）
+      # 让它自己找 bin/ 里的外置工具——xtractor 能不能用，取决于这一步（docs/54）。
       - name: 解开套件包自检
         run: |
           $root = Join-Path $env:RUNNER_TEMP "aiya-check"
@@ -215,7 +212,7 @@ jobs:
           # 说明只写用途与现状，不写发布机制。
           $date = [System.TimeZoneInfo]::ConvertTimeBySystemTimeZoneId([DateTime]::UtcNow, 'China Standard Time').ToString('yyyy-MM-dd')
           gh release create $tag --prerelease --title "beets portable（$date）" `
-            --notes "AIYA Music 的 Beets 预配置环境（Windows x64）：自带 Python 解释器，预置歌词抓取、封面抓取、MusicBrainz 同步、音频特征插件与 Essentia 提取器，解压即用，不需要本机 Python。在播放器「Beets → 安装 → 预配置环境」一键下载安装，随包附 SHA256SUMS 供播放器校验。包内工具版本 $env:BEETS_VERSION，协议 v2。"
+            --notes "aiya-beets 独立 CLI 套件包（Windows x64）：自带 Python 解释器，预置歌词抓取、封面抓取、MusicBrainz 同步、音频特征插件与 Essentia 提取器，解压即用，不需要本机 Python。与主应用零集成（docs/80），手动下载解压，随包附 SHA256SUMS 供校验。包内工具版本 $env:BEETS_VERSION，serve 模式协议 v2。"
           if ($LASTEXITCODE -ne 0) { throw "创建 $tag 失败" }
           gh release upload $tag $files --clobber
           if ($LASTEXITCODE -ne 0) { throw "上传到 $tag 失败" }

@@ -22,7 +22,7 @@ monkeypatch：**不改第三方文件**，装多少份、装到哪都不打架�
 `beets-xtractor` 的取值映射（`config_default.yml` 里的 path/type）本来是对的。
 补一行取路径比复刻整个插件便宜。
 
-## 为什么必须配 `highlevel.compute: 1`（cfg.XTRACTOR_PROFILE）
+## 为什么必须配 `highlevel.compute: 1`（cfg.xtractor_profile）
 
 提取器必须是**带 Gaia2 的构建**：没有它，配了 svm_models 会
 `Identifier 'GaiaTransform' not found in registry` 然后**退出 1、一个 json 都
@@ -35,6 +35,7 @@ brendanerofeev 的 gaia-win64 社区构建，linux 走 MTG essentia-builds
 from __future__ import annotations
 
 import os
+import re
 import sys
 
 #: 补丁是否已经打上（进程内幂等；插件没装时保持 False）
@@ -101,34 +102,27 @@ def apply() -> bool:
 
 
 def readiness() -> dict:
-    """三条前提各自的状态（doctor 与 UI 排障用）。"""
-    from . import cfg, plugins
+    """两条前提各自的状态（doctor 排障用）。"""
+    from . import plugins
 
     exe = plugins.exe_path("streaming_extractor_music")
     return {
         "plugin": apply(),
         "pluginReason": REASON,
         "extractor": exe,
-        "profile": cfg.profile(),
-        "profileReady": cfg.profile() == cfg.PROFILE_INDEX,
     }
 
 
 def run(argv: list[str]) -> int:
     """进程内跑一次 `beet xtractor`（补丁只在同进程生效，所以不能 spawn）。
 
-    为什么强制索引家：`xtractor` 只在索引家的模板里启用、`essentia_extractor`
-    也只在那儿写。在工作台家里跑等于拿用户的真库做试验台，而且那一步会
-    `item.try_write()` 把 bpm 写进音频文件（工作台家 `write` 默认 yes）——
-    那是索引家绝不允许的事。
+    特征写进 workbench 库的条目字段（可查询），**绝不写回音频文件**：
+    `ensure_config()` 会外科式同步 `xtractor:` 段（`write: no` 安全闸 +
+    提取器绝对路径 + 提取档位），跑之前再对**落盘结果**自检一次——闸对盘上
+    的文件做，防手改绕过。
     """
-    from . import cfg
+    from . import cfg, plugins
 
-    if cfg.profile() != cfg.PROFILE_INDEX:
-        raise XtractorError(
-            "xtractor runs only in the index profile (AIYA_BEETS_PROFILE=index): "
-            "the workbench profile's write defaults to yes and would write bpm back into the user's audio files"
-        )
     if not apply():
         raise XtractorError(
             f"{REASON}. How to install: the portable bundle ships it (re-extract the bundle); "
@@ -137,12 +131,22 @@ def run(argv: list[str]) -> int:
 
     # 提取器必须找得到：插件自己的默认值是个占位符，spawn 一个不存在的程序
     # 只会得到一堆 "Value error"，而那是每首一次、上千行的日志。
-    from . import plugins
-
     if plugins.exe_path("streaming_extractor_music") is None:
         raise XtractorError(
             "missing the Essentia extractor (streaming_extractor_music): run aiya-beets bins --only "
             "streaming_extractor_music first, or use a bundle that ships it"
+        )
+
+    # 外科式同步 xtractor 段（write:no + essentia_extractor + extractor_profile）
+    cfg.ensure_config()
+
+    # 落盘自检：write 必须已钉成 no（用户手改成 yes 就拒绝跑，宁可不动手）
+    section = cfg.xtractor_section_text((cfg.data_home() / "config.yaml").read_text(encoding="utf-8"))
+    if section is None or not re.search(r"^ {4}write: no$", section, re.MULTILINE):
+        raise XtractorError(
+            "config.yaml must pin xtractor.write: no before running: "
+            "the plugin's default (yes) would write bpm back into the user's audio files. "
+            "Re-run aiya-beets (ensure_config restores the section) or fix the file by hand."
         )
 
     from beets import ui

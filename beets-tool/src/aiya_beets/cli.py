@@ -1,12 +1,12 @@
 """命令行入口。
 
-约定：**无参数 = serve**。这样播放器可以固定用一条命令起进程
+约定：**无参数 = serve**。这样外部宿主可以固定用一条命令起进程
 （`aiya-beets` 或 `python -m aiya_beets`），不必在不同场景下换子命令。
 
 其余子命令是给人用的：
-    status        一行 JSON（脚本/宿主可解析）
+    status        一行 JSON（脚本可解析）
     capabilities  一行 JSON（插件三态）
-    doctor        人肉体检（可读文本，出问题不用翻应用日志）
+    doctor        人肉体检（可读文本，出问题不用翻日志）
     install       包内环境管理器（差量 pip 装插件 + 自检 + 外置工具 + 配置同步）
     version       版本号
 """
@@ -41,7 +41,6 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         cfg.apply_env()
-        prof = cfg.profile()
     except cfg.ConfigConflict as e:
         return _config_refusal(e)
 
@@ -57,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     bins.inject_path()
 
     args = list(sys.argv[1:] if argv is None else argv)
-    # 无参数 = serve（播放器固定一条命令）；有参数时不猜，交给 argparse
+    # 无参数 = serve（外部宿主固定一条命令）；有参数时不猜，交给 argparse
     if not args:
         args = ["serve"]
 
@@ -76,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", action="version", version=f"aiya-beets {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("serve", help="stdio NDJSON server (what the player uses)")
+    sub.add_parser("serve", help="stdio NDJSON server (protocol v2; what external hosts use)")
     sub.add_parser("status", help="print the environment check JSON")
     sub.add_parser("capabilities", help="print the plugin three-state JSON")
     sub.add_parser("doctor", help="human-readable health report")
@@ -113,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
     # 其余参数原样交给 `beet xtractor`：那条命令自己有六个开关，抄一份必然漂
     p_xt = sub.add_parser(
         "xtractor",
-        help="compute bpm/danceability (index profile; runs beet xtractor in-process)",
+        help="compute bpm/danceability into the library (runs beet xtractor in-process; audio tags are never touched)",
     )
 
     ns = ap.parse_args(args)
@@ -157,14 +156,12 @@ def main(argv: list[str] | None = None) -> int:
         return bins.main(argv)
 
     # 读配置的命令必须在 import beets **之前**把 config.yaml 备好：beets 一导入就把配置读进内存，之后写的文件对它不生效。
-    # 统一在这里做，所有读命令（包括 status）看到的是同一份事实——漏备的命令对新家（还没 config）报的是 beets 默认家的库路径，双家隔离一上来就错位。
+    # 统一在这里做，所有读命令（包括 status）看到的是同一份事实——漏备的命令对新家（还没 config）报的是 beets 默认家的库路径。
     try:
-        cfg.ensure_config(None, prof)
+        cfg.ensure_config()
     except OSError as e:
-        # 写不了配置不该让整个应用不可用：beets 用内置默认也能跑，只是插件全关
+        # 写不了配置不该让整个工具不可用：beets 用内置默认也能跑，只是插件全关
         print(f"[aiya-beets] failed to generate config: {e}", file=sys.stderr)
-    except cfg.ConfigGateError as e:
-        return _config_refusal(e)
 
     # serve 必须**先于**任何"能不能用"的检查：它的准备动作都在上面做完了。
     if ns.cmd == "serve":

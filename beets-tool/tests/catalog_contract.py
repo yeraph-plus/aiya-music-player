@@ -6,7 +6,7 @@
 
   [1] schema 合法：必需键齐全、类型对、name 唯一且小写
   [2] 派生视图与 JSON 一致：MARKET / DEFAULT / INDEX / BUNDLE 四路都不许自己发挥
-  [3] 索引白名单的结构拒绝：「默认会写盘」的插件必须由 indexForced 压住 write:no
+  [3] 强制参数的结构闸：「默认会写盘」的插件必须由 forced 压住 write:no
   [4] packages_for：未知名字必须抛错（静默跳过 = 勾了 A 装了 B）
   [5] bundle 与外部二进制的关系：包里带着的插件，它的 exe 必须也随包发
   [6] 负向十三连：把表改坏（含 binaries 载体与引用），校验必须逐个变红
@@ -37,7 +37,7 @@ ENTRY_KEYS = {
     "name", "title", "note", "builtin", "packages", "imports",
     "exe", "writes", "network", "bundle",
 }
-OPTIONAL_KEYS = {"indexForced", "required"}
+OPTIONAL_KEYS = {"forced", "required"}
 
 BINARY_KEYS = {
     "name", "target", "bundle", "why", "carrier", "size", "sha256", "license", "vendor",
@@ -64,8 +64,8 @@ def validate(doc: dict) -> list[str]:
     missing = TOP_KEYS - set(doc)
     if missing:
         return [f"顶层缺键：{sorted(missing)}"]
-    if doc.get("schema") != 2:
-        errs.append(f"schema 必须是 2，实际 {doc.get('schema')!r}")
+    if doc.get("schema") != 3:
+        errs.append(f"schema 必须是 3，实际 {doc.get('schema')!r}")
 
     beets = doc.get("beets") or {}
     for k in ("min", "max"):
@@ -106,14 +106,14 @@ def validate(doc: dict) -> list[str]:
             if not isinstance(item.get(key), bool):
                 errs.append(f"{name}: {key} 必须是布尔")
 
-        forced = item.get("indexForced")
+        forced = item.get("forced")
         if forced is not None:
             if not isinstance(forced, dict):
-                errs.append(f"{name}: indexForced 必须是对象")
+                errs.append(f"{name}: forced 必须是对象")
             else:
                 for k, v in forced.items():
                     if not isinstance(v, str):
-                        errs.append(f"{name}: indexForced.{k} 必须是字符串（写进 YAML 原文）")
+                        errs.append(f"{name}: forced.{k} 必须是字符串（写进 YAML 原文）")
 
     # profiles 里出现的名字必须真的在表里——拼错一个字母就是"白名单收了个不存在的插件"
     for prof, names in (doc.get("profiles") or {}).items():
@@ -124,17 +124,13 @@ def validate(doc: dict) -> list[str]:
             if n not in seen:
                 errs.append(f"profiles.{prof} 引用了不存在的插件：{n}")
 
-    # 索引家的结构拒绝：默认会写盘的插件，只有显式 write: no 才准进
+    # 强制参数的结构闸：默认会写盘的插件，只有显式 write: no 才准带 forced 生效
     by_name = {i["name"]: i for i in items if isinstance(i, dict) and "name" in i}
-    for n in (doc.get("profiles") or {}).get("index", []):
-        item = by_name.get(n)
-        if item is None:
-            continue  # 上面已经报过
-        if item.get("indexForced") is None:
-            errs.append(f"{n}: 进了 profiles.index 却没有 indexForced（无法压住默认参数）")
-        elif item.get("writes") and item["indexForced"].get("write") != "no":
+    for name, item in by_name.items():
+        if item.get("writes") and item.get("forced") is not None \
+                and item["forced"].get("write") != "no":
             errs.append(
-                f"{n}: 默认会写文件，indexForced 必须含 write: no"
+                f"{name}: 默认会写文件，forced 必须含 write: no"
                 f"（实测 xtractor 的 write 默认 yes，会静默改音频）"
             )
 
@@ -282,12 +278,9 @@ def main() -> int:
     assert [s.name for s in plugins.DEFAULT_PLUGINS] == list(DOC["profiles"]["workbench"]), (
         "DEFAULT_PLUGINS 必须取自 profiles.workbench，不能另有一份"
     )
-    assert [s.name for s in plugins.INDEX_PLUGINS] == [
-        i["name"] for i in DOC["plugins"] if i.get("indexForced") is not None
-    ], "INDEX_PLUGINS 必须等于『有 indexForced 的条目』"
-    assert list(plugins.INDEX_DEFAULT_PLUGINS) == list(DOC["profiles"]["index"]), (
-        "索引默认清单必须取自 profiles.index"
-    )
+    assert [s.name for s in plugins.FORCED_PLUGINS] == [
+        i["name"] for i in DOC["plugins"] if i.get("forced") is not None
+    ], "FORCED_PLUGINS 必须等于『有 forced 的条目』"
     assert list(plugins.BUNDLE_PLUGINS) == [
         i["name"] for i in DOC["plugins"] if i["bundle"]
     ], "BUNDLE_PLUGINS 必须取自 bundle:true"
@@ -299,14 +292,14 @@ def main() -> int:
     ], "BUNDLE_BINARIES 必须取自 binaries[].bundle"
     print("[2] 派生视图与 JSON 一致 OK（MARKET/DEFAULT/INDEX/BUNDLE 四路 + BINARIES/BUNDLE_BINARIES）")
 
-    # [3] 索引白名单里没有"结构性写盘"的插件
-    for spec in plugins.INDEX_PLUGINS:
-        assert not spec.writes_files, f"{spec.name} 会写文件，不该出现在索引家白名单"
+    # [3] 强制参数闸：没有"结构性写盘"的插件能绕过 write:no
+    for spec in plugins.FORCED_PLUGINS:
+        assert not spec.writes_files, f"{spec.name} 会写文件，forced 必须压住 write: no"
     # xtractor 是那条真实的教训：默认 write: yes，必须被压成 no
-    xt = plugins.find_index_plugin("xtractor")
+    xt = plugins.find_forced_plugin("xtractor")
     assert xt is not None and ("write", "no") in xt.forced, "xtractor 必须压住 write: no"
-    assert plugins.find_index_plugin("embedart") is None, "embedart 写文件，不该进索引白名单"
-    print("[3] 索引白名单结构拒绝 OK（写盘插件不在，xtractor 的 write 被压住）")
+    assert plugins.find_forced_plugin("embedart") is None, "embedart 没有 forced，配置由用户作主"
+    print("[3] 强制参数结构闸 OK（写盘插件被 forced 压住，xtractor 的 write 被压住）")
 
     # [4] packages_for 的失败必须是响的
     assert plugins.packages_for(["lyrics"]) == ["beautifulsoup4>=4.12,<5"]
@@ -392,10 +385,9 @@ def main() -> int:
 
     cases = {
         "名字重复": lambda d: d["plugins"].append(copy.deepcopy(d["plugins"][0])),
-        "白名单引用不存在的插件": lambda d: d["profiles"]["index"].append("nosuch"),
         "写盘插件没了 write: no": lambda d: d["plugins"][
             next(i for i, x in enumerate(d["plugins"]) if x["name"] == "xtractor")
-        ]["indexForced"].pop("write"),
+        ]["forced"].pop("write"),
         "bundle 带外部命令": lambda d: d["plugins"][
             next(i for i, x in enumerate(d["plugins"]) if x["name"] == "lyrics")
         ].update({"exe": ["fpcalc"]}),

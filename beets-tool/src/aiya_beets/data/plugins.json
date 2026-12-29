@@ -1,5 +1,5 @@
 {
-  "schema": 2,
+  "schema": 3,
   "beets": {
     "min": "2.14.0",
     "max": "3.0.0"
@@ -14,9 +14,6 @@
       "musicbrainz",
       "fetchart",
       "mbsync"
-    ],
-    "index": [
-      "xtractor"
     ]
   },
   "binaries": [
@@ -586,10 +583,7 @@
       ],
       "writes": false,
       "network": true,
-      "bundle": false,
-      "indexForced": {
-        "auto": "no"
-      }
+      "bundle": false
     },
     {
       "name": "convert",
@@ -635,7 +629,7 @@
       "writes": true,
       "network": false,
       "bundle": true,
-      "indexForced": {
+      "forced": {
         "auto": "no",
         "write": "no"
       }
@@ -650,10 +644,7 @@
       "exe": [],
       "writes": false,
       "network": true,
-      "bundle": false,
-      "indexForced": {
-        "auto": "no"
-      }
+      "bundle": false
     },
     {
       "name": "ftintitle",
@@ -665,10 +656,7 @@
       "exe": [],
       "writes": false,
       "network": false,
-      "bundle": false,
-      "indexForced": {
-        "auto": "no"
-      }
+      "bundle": false
     },
     {
       "name": "the",
@@ -790,5 +778,5 @@
       "bundle": false
     }
   ],
-  "schemaNote": "schema 2 + platforms：binaries[].platforms 声明该载体存在的平台，缺省全平台；不在运行平台的 exe 依赖视为系统提供（如 linux 的 Qt5）"
+  "schemaNote": "schema 2 + platforms：binaries[].platforms 声明该载体存在的平台，缺省全平台；不在运行平台的 exe 依赖视为系统提供（如 linux 的 Qt5）\n\nschema 3（docs/80 R5，索引家退役）：profiles.index 删除；indexForced 改名 forced（语义泛化为「该插件在任何家渲染时必须钉死的参数」，只有 xtractor 保留 write:no 安全闸；chroma/lastgenre/ftintitle 的强制参数随索引家白名单退役）。"
 }

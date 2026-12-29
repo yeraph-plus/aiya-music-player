@@ -7,10 +7,10 @@
 对象就是这一整层（beets 无更新路径，只有安装与卸载），账目与放行都按
 bundle 形态算。
 
-**数据不归它管**：`beets/`（整理家的 library.db / config / ops.jsonl）与
-`beets-index/`（分析库 / enrich.db）虽然也在应用数据目录内，但它们是用户
-资产、不是安装产物，且应用自己有清理入口——删了它们等于销毁用户没让删的
-分析结果。
+**数据不归它管**：`beets/`（用户库的 library.db / config / ops.jsonl）与
+`beets-index/`（索引家退役遗留：分析库 / enrich.db）虽然也在
+数据目录内，但它们是用户资产、不是安装产物——删了它们等于销毁用户没让删
+的分析结果，一律留盘不清。
 
 ## 为什么删目录而不是 `pip uninstall`
 

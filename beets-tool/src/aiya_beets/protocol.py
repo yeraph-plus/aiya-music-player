@@ -1,10 +1,10 @@
 """协议常量与信封构造。
 
 **这是本仓库的契约真源**：命令名、事件名、错误码都在这里定义，
-播放器镜像一份 schema（`protocol/aiya-beets-v2.json`）做双侧校验。
+schema 在 `protocol/v2.schema.json`（解耦后单侧把守，无镜像无对端）。
 
 协议形态：NDJSON over stdio，一行一条。
-    请求  {"id": 1, "cmd": "status", "clientProtocol": 2}
+    请求  {"id": 1, "cmd": "status", "clientProtocol": 3}
     应答  {"id": 1, "ok": true, "data": {...}} | {"id": 1, "ok": false, "error": {...}}
     事件  {"type": "...", ...}   无 id，靠 type 区分
 
@@ -19,18 +19,18 @@ from __future__ import annotations
 #
 PROTOCOL_VERSION = 3
 
-# 本服务端能接受的最低客户端版本。MIN_CLIENT = 2：旧播放器（v1 宿主）会被
-# E_PROTOCOL_MISMATCH 拒绝，message 里写明"请升级播放器"——不做降级协商
+# 本服务端能接受的最低客户端版本。MIN_CLIENT = PROTOCOL_VERSION：旧宿主会被
+# E_PROTOCOL_MISMATCH 拒绝，message 里写明升哪一侧——不做降级协商，
 # 一半功能能用的模糊状态比失败更难排查。
 MIN_CLIENT = PROTOCOL_VERSION
 
 # schema 文件的字节指纹（`protocol/v2.schema.json`）。
 #
 # 为什么把它写成常量而不是运行时读文件：**工具装到哪、包怎么打，都不该
-# 影响它能不能自报身份**。播放器把镜像里的 sha256 与本值一比，立刻知道
+# 影响它能不能自报身份**。外部宿主把 schema 的 sha256 与本值一比，立刻知道
 # 对面是同一版契约还是旧组件——不需要读文件、不需要额外命令。
 # 改了 schema 忘了改这里？`tests/protocol_contract.py` 会红（它手上真有文件）。
-SCHEMA_SHA256 = "5ff6cf46c8b07f8b8d3c9e2064cb875fa445a4380544751951c7f7e35fdf09e7"
+SCHEMA_SHA256 = "b196754f2fd85b4111ea84ee537e27e8aa8bb4499cf9811803baea6bd016b509"
 
 # 错误码（v2 冻结 11 个）
 #

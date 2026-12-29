@@ -1,18 +1,19 @@
 # aiya-beets
 
 beets 相关的全部能力都在这里：导入预览/应用、写标签、移动复制、库基线、
-刷新标签、查重、整理文件、索引增强（enrich / query / fields），以及自检
-（运行时版本 / 插件三态）。
+刷新标签、查重、整理文件、音频特征提取（xtractor，bpm/danceability/mood），
+以及自检（运行时版本 / 插件三态）。
 
-它是**独立发布单元**，不是播放器的子模块。播放器只做三件事：发现入口 →
-起进程 → 说协议。所以这里有两条硬边界：
+它是**独立发布单元**，与主应用零集成（docs/80 解耦）：独立 tag 发布、
+独立验证、互不引用。既有两条硬边界：
 
-- 本目录**不知道播放器的数据模型**（没有 track id、没有播放历史、没有 SQLite 表）；
-- 播放器**不知道这里怎么装、怎么配、开什么插件**。
+- 本目录**不知道任何音乐播放器的数据模型**（没有 track id、没有播放历史、
+  没有 SQLite 表）；
+- 主应用**不知道这里怎么装、怎么配、开什么插件**。
 
-唯一的耦合面是**协议**：`protocol/v2.schema.json`（契约真源，随本包发版）
-+ `src/aiya_beets/protocol.py`（命令名/错误码常量）。docs/80 解耦后播放器
-不再镜像、不再消费协议，schema 只由本目录的测试把守。
+`protocol/v2.schema.json` + `src/aiya_beets/protocol.py` 定义了一个进程内
+NDJSON 协议（serve 模式），作为适配成果保留：任何外部宿主都可以起进程、
+说协议、拿结构化结果。
 
 ## 跑起来
 
@@ -26,14 +27,14 @@ PYTHONPATH=src python -m aiya_beets capabilities  # 机器读的能力三态
 
 请求一行一个 JSON，应答/事件一行一个 JSON。serve 之外还有几条子命令：
 `install`（在便携包内变更插件与配置，`--dry-run` 只打印计划）、`uninstall`
-（删安装产物，数据不动）、`bins`（补外部工具）、`xtractor`（手动算音频特征）、
-`version`。
+（删安装产物，数据不动）、`bins`（补外部工具）、`xtractor`（算音频特征入库，
+不碰音频文件）、`version`。
 
 ## 协议（v2）
 
 | 文件 | 角色 |
 |---|---|
-| `protocol/v2.schema.json` | **真源**。JSON Schema 2020-12，`$defs`：`Request`(17 条) / `Response` / `Event`(20 种会话事件 + cancelAck 回执) / `InstallerEvent`（install 子命令的 stdout 帧，与 serve 是两套词汇表） |
+| `protocol/v2.schema.json` | **真源**。JSON Schema 2020-12，`$defs`：`Request`(11 条) / `Response` / `Event`(16 种会话事件 + cancelAck 回执) / `InstallerEvent`（install 子命令的 stdout 帧，与 serve 是两套词汇表） |
 | `src/aiya_beets/protocol.py` | 命令名、`PROTOCOL_VERSION`、11 个错误码、`SCHEMA_SHA256` |
 | `tests/protocol_contract.py` | 用**真实会话**逐行验 schema（离线 serve 全链路 + 取消 + 安装器 dry-run 帧） |
 
@@ -49,7 +50,7 @@ PYTHONPATH=src python -m aiya_beets capabilities  # 机器读的能力三态
 这是刻意的：协议变化必须在 diff 里看得见，不允许静默跟随。
 
 `status` 里还会自报 `schemaHash`（同一份 sha256）。这是唯一的**运行时**凭据——
-播放器与组件分别升级时，靠它一眼看出"那不是同一版契约"。
+外部宿主与组件分别升级时，靠它一眼看出"那不是同一版契约"。
 
 ## 发布物（单轨）
 
@@ -62,10 +63,10 @@ PYTHONPATH=src python -m aiya_beets capabilities  # 机器读的能力三态
 
 自带 embeddable 解释器 + 依赖 + 预置插件包（`plugins.json` 里 `bundle: true`
 的那些）+ 外置工具（`bin/`，含 Essentia 提取器与 SVM 模型），解压即全功能。
-根目录 `manifest.json` 写明启动入口（`entry` / `args`）与预置清单，播放器据此
-记下怎么起。「换插件」同样不出这套动作：宿主用包内解释器 spawn
+根目录 `manifest.json` 写明启动入口（`entry` / `args`）与预置清单。「换插件」
+同样不出这套动作：用包内解释器跑
 `install --plugins <新清单> --previous <旧清单>`（差量 pip + 补外部工具 + 同步
-配置），播放器不建 venv、不装 pip 包、不碰 Python 工具链。
+配置），不需要外部任何 venv、pip 包或 Python 工具链。
 
 曾经的"A 轨安装器"（`tools/build_installer.py` 产出的 `.pyz`，在目标机建 venv）
 随单轨化退役，构建脚本已删除——应用不再探测、不再构造包外的任何 Python 环境。
@@ -98,7 +99,7 @@ venv 相反——venv 的 `pyvenv.cfg` 里 `home` 是指向系统 Python 的硬�
 
 ```bash
 python -m pip install -e ".[dev]"    # 或者只装 jsonschema
-AIYA_BEETS_ONLINE=1 npm run smoke:proto   # 连 album/albumError/done 一起验
+AIYA_BEETS_ONLINE=1 .venv/Scripts/python tests/protocol_contract.py   # 连 album/albumError/done 一起验
 ```
 
 测试都用临时家（`AIYA_BEETS_HOME` 指到临时目录）+ 临时库目录，不碰真实曲库。
@@ -106,23 +107,19 @@ AIYA_BEETS_ONLINE=1 npm run smoke:proto   # 连 album/albumError/done 一起验
 覆盖；测试音源目录用 `AIYA_TEST_MUSIC` 覆盖（都找不到就现场合成 wav，
 见 `tests/_testmusic.py`）。
 
-`tests/fixtures/beets-home/` 是 dev 库（3 条，含 `config.yaml`），给**播放器侧**
-的 `dump_parse_and_sync_end_to_end` 用：它要验证「工具 dump 出来的形状 →
-播放器解析 → 对齐进自己的库」这条链，所以需要一个真实存在过的 beets 库。
-里面是二进制 sqlite 且含绝对路径，属于机器本地数据，**不入库**；缺失时那条
-测试自动跳过。
+`tests/fixtures/beets-home/` 曾是端到端联调的 dev 库（3 条，含 `config.yaml`），
+消费者是已删除的播放器客户端链路（「工具 dump → 宿主解析 → 对齐进宿主库」），
+docs/80 解耦后无代码引用，仅作样例库保留；里面是二进制 sqlite 且含绝对路径，
+属于机器本地数据，**不入库**。
 
 ## 环境变量
 
 | 变量 | 作用 |
 |---|---|
 | `AIYA_BEETS_HOME` | **数据根**。工具把它翻译成 `BEETSDIR`（必须在 `import beets` **之前**，beets 导入时就把 config_dir 定死了）；锁文件、幂等登记簿、断点、外置工具落点都从它推导。与外部 `BEETSDIR` 不一致时拒绝启动 |
-| `AIYA_BEETS_PROFILE` | 跑在哪个家：`workbench`（缺省，用户库）或 `index`（索引库）。未知值直接拒绝启动——双家隔离靠它，静默回落会让索引会话写进用户库 |
-| `AIYA_BEETS_SCAN_ROOT` | **曲库根**（播放器传的事实）：索引家的分析对象；没给时索引家退回 `{home}/scratch` 占位目录 |
-| `AIYA_BEETS_DEST` | **整理落点**：workbench `directory` 行的来源；没给回落 `AIYA_BEETS_SCAN_ROOT`。与曲库根拆成两个变量，防"改落点把索引范围一起改掉" |
+| `AIYA_BEETS_DEST` | **整理落点**：workbench `directory` 行的来源 |
 | `AIYA_BEETS_BIN_DIR` | 外置工具目录覆盖（ffmpeg / Essentia 提取器 / SVM 模型）。缺省按 `AIYA_BEETS_HOME` 的上一级推 `{data_root}/beets-tool/bin` |
 | `AIYA_BEETS_PYTHON` | 指定解释器：tests/ 与插件安装器（`cmds/market.py`）用它覆盖 `sys.executable` |
-| `AIYA_BEETS_ENRICH_PROBE` | `1` = 开 enrich 的自测假源（按路径哈希造确定性字段）。默认关：假数据进真库是最难排查的一类污染 |
 | `AIYA_BEETS_ONLINE` | `1` = 契约测试补验联网匹配场景 |
 | `AIYA_TEST_MUSIC` | 测试音源目录覆盖（仅 tests/） |
 
