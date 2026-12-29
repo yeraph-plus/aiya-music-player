@@ -118,8 +118,8 @@ bins 外置二进制链、install/uninstall 四道闸、build_bundle 套件包�
   重写 scanner/repo/facets/ids/smart/artwork 中把 beets 描述为现行协作方的
   注释（交付物文风：现在时陈述现状）。验收：CI cargo test 全绿；本地
   check-style 0 命中。
-- **R2 Rust 侧拆除**：删 `aiya-beets-client`、`aiya-beets-store` 两 crate 与
-  workspace 声明；host-core 收缩（beets/enrichment 出口、InstallRegistry、
+- **R2 Rust 侧拆除（2026-12-29 已执行，CI 全绿 run 52507167067）**：删
+  `aiya-beets-client`、`aiya-beets-store` 两 crate 与 workspace 声明；host-core 收缩（beets/enrichment 出口、InstallRegistry、
   adopt_legacy_settings 迁移段）；commands/beets.rs 与 lib.rs 装配收缩；
   aiya-server 六文件清理；DTO 删除后 `gen:types` 重生成；`protocol/` 镜像
   删除；**吸收自 R1**：repo.rs 的 beets 服务入口
@@ -127,14 +127,30 @@ bins 外置二进制链、install/uninstall 四道闸、build_bundle 套件包�
   `resolve_paths_aligned`——调用方在 host-core 与 server，须与调用方同批删除
   以保持每批可编译）。验收：CI cargo test + clippy -D warnings +
   gen:types:check 全绿；workspace grep 无 beets crate 残留。
-- **R3 UI 拆除**：BeetsView、三面板、三 store、beets.css、i18n 域、
+  执行偏差：aiya-host-core 整 crate 删除（三个成员模块全为 beets 编排），
+  通用工具 `proc.rs`（reveal_in_explorer/no_window）搬入 src-tauri；
+  `refresh_state` 命令归 commands/app.rs；事件通道 `beets:import` →
+  `library:refreshed`；ci.yml Linux job 测试集剔除已删三 crate；
+  Cargo.lock zbus 5.19.0→5.19.1（RUSTSEC-2026-0724）；ipc.rs dispatch
+  区域因臂删除状态机留孤儿括号，从 R2 前有效版本重建。
+- **R3 UI 拆除（2026-12-29 已执行，CI 全绿 run 52507167067）**：BeetsView、三面板、三 store、beets.css、i18n 域、
   mock 后端段、Sidebar/Header/Toolbar/SettingsPanel 入口、beets 路由
   （RETIRED_PAGES 换算 + zod 枚举收缩）、lyrics.svelte 的 beets 分支。
   验收：svelte-check 0/0；`dev:ui` 全页目视无死链；test:e2e（CI）全绿。
-- **R4 门禁与脚本收缩**：九项 smoke、proto:check、beets:* 脚本下线；
+  执行偏差：e2e 规格三文件（route/dev/kit/configuration）的 Beets 用例
+  与 R3 源码同批清账，页脚断言改单项。
+- **R4 门禁与脚本收缩（2026-12-29 已执行）**：九项 smoke、proto:check、beets:* 脚本下线；
   `check:boundary` 断言升级为"全 workspace 无 beets crate"；`verify` 与
   CI workflow 同步；package.json/scripts 收敛。验收：CI `verify` 等价集
   全绿；负向验证——临时引入一个 beets 引用被 boundary 拦截后撤销。
+  执行记录：package.json 删 12 条 smoke/beets 脚本与 proto:sync/check，
+  verify/test:all 同步收缩；`tools/proto-sync.mjs` 与 `protocol/` 整目录
+  （镜像 + meta + README）删除；ci.yml beets job（9 步，150 行）下线，
+  头部注释重写；check-boundary 升为三道门禁（旧路径含 protocol/ 不许回来、
+  workspace members 无 beets crate、播放器 crate 依赖清单无 beets 工具），
+  负向验证三组（旧目录/members/crate 依赖）各拦 + 撤销恢复实测通过；
+  beets-tool/README.md 的 npm 命令引用改为本目录直接调用（脚本下线的
+  直接后果）；仓库 AGENTS.md §2.2 命令表与 §2.3 基线描述同步。
 - **R5 beets-tool 独立 CLI 化**：按 D3/D4/D6 改造入口与发布物；
   `release-beets.yml` 改为 CLI 包发布，冒烟改为 CLI 自检（安装链九项
   冒烟中仅保留 CLI 自身仍成立的项）。验收：CI 产物下载解压后 CLI 自检

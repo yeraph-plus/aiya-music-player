@@ -23,6 +23,7 @@ const staleDirs = [
   'crates/aiya-beets-client',
   'crates/aiya-beets-store',
   'crates/aiya-host-core',
+  'protocol',
 ];
 
 let violations = 0;
@@ -56,6 +57,25 @@ for (const name of PLAYER_CRATES) {
     violations++;
     console.error(
       `${relative(ROOT, manifest)}:${i + 1}  播放器 crate 不许依赖 beets 工具（beets 已解耦为独立子项）\n    ${line.trim()}`
+    );
+  }
+}
+
+/* 第三道：workspace 成员清单里不许出现 beets crate —— Cargo.toml 依赖行可以
+ * 靠注释混过第二道，members 是结构层面的事实，beets 想回编译面必须过这里 */
+const rootManifest = readFileSync(join(ROOT, 'Cargo.toml'), 'utf8');
+const membersSection = rootManifest.match(/\[workspace\][\s\S]*?members\s*=\s*\[([\s\S]*?)\]/);
+if (!membersSection) {
+  violations++;
+  console.error('Cargo.toml 里找不到 [workspace] members —— 门禁读不到成员清单');
+} else {
+  const beetsMember = /aiya-beets|aiya-host-core|beets-client|beets-store/i;
+  for (const [i, line] of membersSection[1].split('\n').entries()) {
+    if (/^\s*#/.test(line)) continue;
+    if (!beetsMember.test(line)) continue;
+    violations++;
+    console.error(
+      `Cargo.toml:${i + 1}  workspace members 不许收录 beets crate（beets 已解耦为独立子项）\n    ${line.trim()}`
     );
   }
 }

@@ -11,8 +11,8 @@ beets 相关的全部能力都在这里：导入预览/应用、写标签、移�
 - 播放器**不知道这里怎么装、怎么配、开什么插件**。
 
 唯一的耦合面是**协议**：`protocol/v2.schema.json`（契约真源，随本包发版）
-+ `src/aiya_beets/protocol.py`（命令名/错误码常量）。播放器仓根镜像一份
-（`protocol/aiya-beets-v2.json`，字节副本），`npm run proto:check` 守字节一致。
++ `src/aiya_beets/protocol.py`（命令名/错误码常量）。docs/80 解耦后播放器
+不再镜像、不再消费协议，schema 只由本目录的测试把守。
 
 ## 跑起来
 
@@ -42,10 +42,11 @@ PYTHONPATH=src python -m aiya_beets capabilities  # 机器读的能力三态
 1. 改 `protocol/v2.schema.json`（真源）；
 2. 改 `protocol.py` 的常量——**改名才 +1**（`PROTOCOL_VERSION`），加可选字段
    不加；只改 schema 文本也要同步 `SCHEMA_SHA256`；
-3. 仓根 `npm run proto:sync`（镜像 + meta 一条龙），`npm run proto:check` 确认绿。
+3. 跑 `tests/protocol_contract.py` 确认绿（它持一份 sha256，schema 文本与
+   `SCHEMA_SHA256` 不一致会当场拦住）。
 
-第 2、3 步的"忘了"都会被测试拦住（`proto:check` 与 `tests/protocol_contract.py`
-各自持一份 sha256），这是刻意的：协议变化必须在 diff 里看得见，不允许静默跟随。
+第 2 步的"忘了"会被测试拦住（`tests/protocol_contract.py` 持同一份 sha256），
+这是刻意的：协议变化必须在 diff 里看得见，不允许静默跟随。
 
 `status` 里还会自报 `schemaHash`（同一份 sha256）。这是唯一的**运行时**凭据——
 播放器与组件分别升级时，靠它一眼看出"那不是同一版契约"。
@@ -55,8 +56,8 @@ PYTHONPATH=src python -m aiya_beets capabilities  # 机器读的能力三态
 唯一发布物是**免安装便携套件包** `dist/beets-portable-win-x64.zip`：
 
 ```bash
-`python tools/selfhost_svm_models.py [--publish]`  # SVM 模型自托管（换模型版本才跑；upf 慢源 → 12 件重打包 → 挂固定 release `svm-models-<版本>`，plugins.json 的 svm-* 条目从这里下载）
-npm run beets:bundle    # = beets-tool/.venv 的解释器跑 tools/build_bundle.py
+.venv/Scripts/python tools/selfhost_svm_models.py [--publish]  # SVM 模型自托管（换模型版本才跑；upf 慢源 → 12 件重打包 → 挂固定 release `svm-models-<版本>`，plugins.json 的 svm-* 条目从这里下载）
+.venv/Scripts/python tools/build_bundle.py  # 出免安装便携套件包
 ```
 
 自带 embeddable 解释器 + 依赖 + 预置插件包（`plugins.json` 里 `bundle: true`
@@ -81,16 +82,16 @@ venv 相反——venv 的 `pyvenv.cfg` 里 `home` 是指向系统 Python 的硬�
 ## 测试
 
 ```bash
-# 在仓根跑；全绿是发版门槛（verify 里逐一列了）
-npm run smoke:beets      # 5 场景：只写标签 / 复制 / 移动 / 目标冲突 / 取消
-npm run smoke:maint      # adopt / update / duplicates / move
-npm run smoke:proto      # 契约：真实会话逐行验 schema（要 jsonschema）
-npm run smoke:config     # 双家隔离契约（模板 / 闸 / 外科式同步）
-npm run smoke:catalog    # 插件目录三态
-npm run smoke:bins       # 外置工具下载与校验
-npm run smoke:uninstall  # 卸载安全闸
-npm run smoke:lock       # 库文件锁
-npm run smoke:enrich     # 索引增强 / 查询
+# 在本目录跑（.venv 已建好时）；全绿是发版门槛
+.venv/Scripts/python tests/smoke_apply.py       # 5 场景：只写标签 / 复制 / 移动 / 目标冲突 / 取消
+.venv/Scripts/python tests/smoke_maint.py       # adopt / update / duplicates / move
+.venv/Scripts/python tests/protocol_contract.py # 契约：真实会话逐行验 schema（要 jsonschema）
+.venv/Scripts/python tests/config_contract.py   # 双家隔离契约（模板 / 闸 / 外科式同步）
+.venv/Scripts/python tests/catalog_contract.py  # 插件目录三态
+.venv/Scripts/python tests/bins_contract.py     # 外置工具下载与校验
+.venv/Scripts/python tests/uninstall_contract.py # 卸载安全闸
+.venv/Scripts/python tests/smoke_lock.py        # 库文件锁
+.venv/Scripts/python tests/smoke_enrich.py      # 索引增强 / 查询
 ```
 
 契约类测试需要 `jsonschema`（只有它们需要，工具本身不依赖）：

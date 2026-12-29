@@ -90,32 +90,28 @@ src-tauri ──▶ aiya-beets-client ⇠ stdio NDJSON ⇢ aiya-beets（独立�
 | `npm run dev:ui` | 只起前端（浏览器 mock 数据，不开 Tauri） |
 | `npm run build` / `bundle` | 出安装包：`vite build` → 编 sidecar → release 编译 → NSIS（不含 beets） |
 | `npm run portable` | 出便携版 zip：两个 exe + 许可 + `portable.txt` |
-| `npm run beets:bundle` | 出 beets 单轨发布物 `beets-tool/dist/beets-portable-win-x64.zip` |
 | `npm run build:ui` | 只构建前端到 `ui/dist` |
 | `npm run check` | `svelte-check`（0 error / 0 warning 才算过） |
 | `npm run test` | Rust 全量测试（1 条 `--ignored` 为 `bench:50k` 性能基准） |
 | `npm run test:data` / `test:audio` / `test:player` / `test:app` | 单 crate 测试 |
-| `npm run test:all` | 先编 sidecar → Rust 全量 + UI 类型检查 + HTTP transport 回归 + 依赖/边界/分层/协议门禁 + UI 构建 |
+| `npm run test:all` | 先编 sidecar → Rust 全量 + UI 类型检查 + HTTP transport 回归 + 依赖/边界/分层门禁 + UI 构建 |
 | `npm run test:e2e` | Playwright（mock 后端 + 系统 Edge） |
 | `npm run test:e2e:dev -- --project=regression` | 源码回归：连接或启动 Vite 1420，可复用已有 server，无需构建 |
 | `npm run test:ui:baseline` | 四代表页 × 明暗 × 三窗口截图与 computed style，输出 ui/test-results/ui-baseline |
 | `npm run audit:ui-styles` | kit/Bits 引用及 CSS 声明初筛，输出 ui/test-results/ui-style-inventory.json |
 | `npm run test:e2e:http` | Playwright × 真 aiya-server（8799，cargo 增量构建 + 临时曲库，登录闸/播放/隐身清单） |
 | `npm run test:e2e:firefox` | 同 test:e2e 跑 Playwright bundled Firefox（真机矩阵；需先 `npx playwright install firefox`） |
-| `npm run verify` | `test:all` + `test:e2e` + `test:e2e:http` + `check:fmt` + `check:clippy`（-D warnings）+ `gen:types:check` + `check:style:strict` + beets 九项冒烟（apply/maint/proto/config/catalog/bins/uninstall/lock/enrich） |
+| `npm run verify` | `test:all` + `test:e2e` + `test:e2e:http` + `check:fmt` + `check:clippy`（-D warnings）+ `gen:types:check` + `check:style:strict` + `check:style:py` |
 | `npm run gen:types` / `gen:types:check` | 从 Rust 生成 TS 类型 / 只校验不写盘 |
 | `npm run smoke:engine` / `smoke:offset` / `smoke:switch` / `smoke:rate` / `smoke:mode` | 真机 WASAPI 出声冒烟（需要声卡） |
 | `npm run smoke:supervisor` | sidecar 握手/心跳/看门狗冒烟（不需要声卡） |
 | `npm run probe:clock` | 时钟诊断：独占下 `GetCurrentPadding` 与 `IAudioClock::GetPosition` 哪个可信、事件/轮询两种时钟的写入策略是否喂饱设备 |
 | `npm run smoke:output` | 宿主↔sidecar 接缝冒烟：起真子进程 `aiya-audio-host`，v4 协议送 `SetOutputConfig`、读回 `audioMode` 事件（wire 形状与接缝行为，区别于直接驱动引擎的 `smoke:mode`） |
-| `npm run smoke:beets` / `smoke:maint` | beets apply 五场景 / 维护四件套（隔离 `BEETSDIR`，不动真实库） |
-| `npm run smoke:proto` / `smoke:config` / `smoke:catalog` / `smoke:bins` / `smoke:uninstall` / `smoke:lock` / `smoke:enrich` | beets 契约与能力冒烟（隔离 `BEETSDIR`） |
 | `npm run bench:50k` | 5 万首查询性能基准（release，`--ignored`） |
-| `npm run check:boundary` | 边界门禁：核心链路不依赖 beets 工具、client 无环境知识 |
+| `npm run check:boundary` | 边界门禁：旧集成路径不许回来、workspace members 无 beets crate、播放器 crate 不依赖 beets 工具 |
 | `npm run check:deps` | store 依赖方向/环检测 |
 | `npm run check:style` / `check:style:strict` | 注释文风门禁（report-only / strict 阻断，见 §4.4） |
 | `npm run check:ui-layers` | UI 分层门禁 |
-| `npm run proto:check` / `proto:sync` | 协议门禁：镜像与工具侧真源字节一致 / 同步镜像 |
 | `npm run notices` | 刷新 `licenses/CARGO-DEPS.md`（依赖变更后跑） |
 | `npm run probe:ui` | UI 运行时探针：CDP 在真窗口读 DOM、抓 console.error 与未捕获异常（默认探结构，`--actions` 探交互；有未捕获异常或 console.error → 退出码 1）。目标先起其一：Tauri 真窗口 `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9222 npm run dev`，或浏览器预览 `msedge --headless=new --remote-debugging-port=9222 http://localhost:1420/`（dev:ui 起的 1420 端口） |
 | `npm run probe:exclusive` | 独占格式探测：枚举默认输出设备**实际接受**的独占 (采样率, 位深) 组合——`open_exclusive` 的设计依据，也是"独占没生效"的排障工具 |
@@ -123,7 +119,7 @@ src-tauri ──▶ aiya-beets-client ⇠ stdio NDJSON ⇢ aiya-beets（独立�
 ### 2.3 验证门禁
 
 - 提交前基线：`npm run verify`（含 e2e、fmt、clippy -D warnings、类型生成校验、
-  文风门禁、beets 冒烟）。
+  文风门禁）。
 - 干净检出直接跑 Rust 测试会因缺 sidecar 二进制失败；`test:all` 已把编 sidecar
   纳入第一步，单独 `cargo test` 前先编 sidecar。
 - svelte-check 要求 0 error / 0 warning。
