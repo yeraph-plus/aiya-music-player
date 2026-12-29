@@ -233,15 +233,15 @@ test('SSE resubscription dispatches once and recreates a closed source', async (
   const h = harness();
   const keep = await h.transport.listen('scan:progress', () => {});
   let count = 0;
-  let off = await h.transport.listen('beets:install', () => count++);
+  let off = await h.transport.listen('app:notice', () => count++);
   off();
-  off = await h.transport.listen('beets:install', () => count++);
-  h.sources[0].fire('beets:install');
+  off = await h.transport.listen('app:notice', () => count++);
+  h.sources[0].fire('app:notice');
   assert.equal(count, 1);
   off(); keep();
   assert.equal(h.sources[0].closed, true);
-  await h.transport.listen('beets:install', () => count++);
-  h.sources[1].fire('beets:install');
+  await h.transport.listen('app:notice', () => count++);
+  h.sources[1].fire('app:notice');
   assert.equal(count, 2);
 });
 

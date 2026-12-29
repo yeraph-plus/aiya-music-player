@@ -2,8 +2,11 @@
 
 生成时间：2026-11-19　条目数：588
 生成命令：`node tools/gen-notices.mjs`
+> 2026-12-30 手工订正：自研 crate 清单随 docs/80 解耦删掉
+> aiya-beets-client / aiya-beets-store / aiya-host-core 三个 crate（10→7）。
+> 本机无 cargo，未重跑生成脚本；下次在有工具链的环境重跑时以脚本输出为准。
 
-本仓库自有的 10 个 crate（aiya-audio-host@0.4.0、aiya-audio@0.4.0、aiya-beets-client@0.4.0、aiya-beets-store@0.4.0、aiya-data@0.4.0、aiya-dto@0.4.0、aiya-host-core@0.4.0、aiya-player@0.4.0、aiya-server@0.4.0、aiya@0.4.0）以 GPL-3.0-or-later 发布，
+本仓库自有的 7 个 crate（aiya-audio-host@0.4.0、aiya-audio@0.4.0、aiya-data@0.4.0、aiya-dto@0.4.0、aiya-player@0.4.0、aiya-server@0.4.0、aiya@0.4.0）以 GPL-3.0-or-later 发布，
 不在此表内。下表为 crates.io 上的第三方依赖，均已静态链接进 `aiya-music.exe`
 或 `aiya-audio-host.exe`。
 
