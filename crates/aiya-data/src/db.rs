@@ -354,20 +354,6 @@ mod tests {
                 .unwrap();
             assert_eq!(idx, 1, "{table} 的 {col} 缺失");
         }
-        // 0009 的解耦防线：**应用库里不许出现 beets 的表**。这条断言比它看起来重要——beets 的表建在应用库里，应用的数据模型就多一条"因为装了 beets
-        // 才有"的表，备份、回滚、第三方读库都得理解一条与它无关的记录。beets 的结论库在 `{beets-index}/enrich.db`（`aiya-beets-store` 自己建表）；谁哪天想在这里建一张，会先撞上这条断言。
-        let beets_tables: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name LIKE '%beets%'
-                    OR type='table' AND name LIKE '%enrich%'",
-                [],
-                |r| r.get(0),
-            )
-            .unwrap();
-        assert_eq!(
-            beets_tables, 0,
-            "应用库里出现了 beets 模块的表：它应该住在 {{beets-index}}/enrich.db"
-        );
     }
 
     #[test]

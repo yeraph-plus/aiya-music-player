@@ -197,8 +197,7 @@ struct ParsedTrack {
     track_no: Option<u32>,
     disc_no: Option<u32>,
     year: Option<u32>,
-    /// genre 标签（动态歌单的规则数据源）。文件标签是唯一来源，
-    /// beets 对账不写这一列。
+    /// genre 标签（动态歌单的规则数据源）。文件标签是唯一来源。
     genre: Option<String>,
     duration_ms: Option<i64>,
     size_bytes: u64,
@@ -220,16 +219,16 @@ fn tag_str(tag: Option<&Tag>, key: ItemKey) -> Option<String> {
         .filter(|s| !s.trim().is_empty())
 }
 
-/// 多值标签的规范连接符。与 beets 的 Item 字段语义**一致**：beets 把多值
-/// 字段以 "; " 连接存储，写文件时按分隔符拆回多帧——两侧因此可无损互换
-/// （播放器读到的 = beets 写的；UI 送 beets 写回的候选也按它拆帧）。
+/// 多值标签的规范连接符。多值字段以 "; " 连接存储，写文件时按分隔符拆回
+/// 多帧——读到的多值与写回文件的多值因此可无损互换（UI 编辑标签写回候选
+/// 时也按它拆帧）。
 pub(crate) const MULTI_SEP: &str = "; ";
 
 /// 读取一个标签键的**全部**值（ID3v2.4 等格式允许同键多帧）。
 ///
 /// 单帧内的 ";" 分隔（部分打标器把多值塞进一帧）同样拆开；全部 trim /
 /// 去空 / 去重（保序、大小写敏感）。没有它，多艺人/多曲风的文件会被截成
-/// 第一个值，其余信息在入库时静默丢失。已知弱点（与 beets 相同）：名字
+/// 第一个值，其余信息在入库时静默丢失。已知弱点：名字
 /// 本身含 ";" 的艺人会被误拆——接受，作为规范化的代价。
 fn tag_strs(tag: Option<&Tag>, key: ItemKey) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
@@ -411,7 +410,7 @@ fn upsert(
     };
 
     // 改名/移动对账（P1：文件改名 = 旧行被标 missing + 新路径重复插入，播放统计和歌单引用全留在死行上）。path 未命中、且"本轮没 walk 到"的行里恰好一条 (size, mtime) 完全相等 —— 那就是同一份文件被改名/移动了 （rename 不改 mtime 与 size）。做 relocate：行身份（主键
-    // id）不变，只更新路径字段；随后的 INSERT ON CONFLICT(path_lower) 命中迁好的行，照常刷标签并把 availability 翻回 online。参考 beets_sync::relocate_track 的同一先例。0 条或多条候选维持现状（新插入 / 标 missing），不猜。
+    // id）不变，只更新路径字段；随后的 INSERT ON CONFLICT(path_lower) 命中迁好的行，照常刷标签并把 availability 翻回 online。0 条或多条候选维持现状（新插入 / 标 missing），不猜。
     if existing.is_none() {
         if let Some(mtime) = t.mtime {
             let candidate_key = reloc
@@ -540,7 +539,7 @@ fn upsert(
         }
     });
 
-    // codec 占位是 NULL：编码名是 beets 同步的领地（`rescan_does_not_wipe_codec`），
+    // codec 占位是 NULL：编码名需要真解码信息（symphonia 在音频进程），
     // 扫描器只有 lofty 的 FileType（写 container 列）。VALUES 里若少占这一位，
     // container..channels 五个参数整体左移一格——bitrate 列吃到声道数，
     // 全库恒为 2（UI 症状：比特率徽章永远是 "2 kbps"）。
@@ -1540,7 +1539,7 @@ mod tests {
         write_test_mp3(dir.path(), "a.mp3", "A", "B");
         let mut conn = open_in_memory().unwrap();
         scan_directory(&mut conn, dir.path(), None, |_| {}).unwrap();
-        // 模拟 beets_sync 写入 codec，并把 DB 里的 mtime 改掉，
+        // 模拟旧库遗留的 codec 值，并把 DB 里的 mtime 改掉，
         // 迫使下次扫描走 upsert 的 DO UPDATE 路径
         conn.execute("UPDATE tracks SET codec = 'MP3', mtime = 1", [])
             .unwrap();
@@ -1551,7 +1550,7 @@ mod tests {
         assert_eq!(
             codec.as_deref(),
             Some("MP3"),
-            "重扫不得把 beets 写的 codec 冲回 NULL"
+            "重扫不得把存量 codec 冲回 NULL"
         );
     }
 
@@ -1583,7 +1582,7 @@ mod tests {
                 },
             )
             .unwrap();
-        assert_eq!(codec, None, "codec 归 beets 同步写，扫描器留 NULL");
+        assert_eq!(codec, None, "编码名不由扫描器写，新扫描留 NULL");
         assert_eq!(
             container.as_deref(),
             Some("Mpeg"),
@@ -1981,7 +1980,7 @@ mod tests {
         assert_eq!(count, BATCH_SIZE as i64, "已提交批次落库");
     }
 
-    /// 多值标签：**beets/mutagen 的写法**是单帧内 NUL 分隔
+    /// 多值标签：**ID3v2.4 / mutagen 的写法**是单帧内 NUL 分隔
     /// （ID3v2.4 规范的多值形态），lofty 按 NUL 拆成多个 item——
     /// 扫描器把它们与 "; " 单帧写法一起归一成规范连接串，而不是截成第一个值。
     /// 已知上游限制：同键**多帧**（Picard 等工具的写法）在 lofty 0.25.4 读侧

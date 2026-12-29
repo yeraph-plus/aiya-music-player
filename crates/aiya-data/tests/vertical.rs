@@ -221,7 +221,7 @@ fn vertical_smart_playlist_rule_query() {
     let mut db = aiya_data::open(&db_path).unwrap();
 
     // 1) 扫描：genre 直接来自文件标签（01/03 打 Rock，02 不打）——
-    // 曲库数据 100% 归扫描器（-E 后不再有 beets 对账注入）
+    // 曲库数据 100% 归扫描器
     db.send(move |conn| {
         scan_directory(conn, dir.path(), None, |_| {})
             .map_err(|e| aiya_data::DbError::Custom(e.to_string()))

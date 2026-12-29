@@ -21,9 +21,9 @@ pub fn track_id(path: &str) -> String {
 }
 
 /// 艺人 ID。派生输入先过 norm：同一艺人的大小写/空白变体（"Jay Chou" vs
-/// "jay  chou"）必须落到同一行，否则扫描器与 beets 各写一行艺人，
+/// "jay  chou"）必须落到同一行，否则同一艺人会被写成两行，
 /// 聚合浏览与按 artist_id 的筛选互相看不见对方那一半曲目。
-/// 调用方（scanner / beets_sync）传原始字符串即可，归一在这里统一做。
+/// 调用方传原始字符串即可，归一在这里统一做。
 pub fn artist_id(name: &str) -> String {
     Uuid::new_v5(&NS_ARTIST, norm(name).as_bytes()).to_string()
 }

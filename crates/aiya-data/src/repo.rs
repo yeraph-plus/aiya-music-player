@@ -175,15 +175,16 @@ pub struct TrackRow {
     #[ts(type = "number | null")]
     pub last_played_at_ms: Option<i64>,
     pub gain_db: Option<f64>,
-    /// 文件可用性：online / offline / missing。扫描器与 beets 对账都会改它，
+    /// 文件可用性：online / offline / missing。扫描器写它，
     /// UI 用它给行打灰标——列表直接可见哪首已经找不到文件。
     pub availability: String,
-    /// 流派（0003 迁移，beets 同步带来）。列表不显示，筛选器 conds 用。
+    /// 流派（扫描器自文件标签写入）。列表不显示，筛选器 conds 用。
     pub genre: Option<String>,
     /// 容器名（lofty FileType 的 Debug 串：Mpeg / Flac / Aiff / Mp4 / Wav / Vorbis…），
-    /// 扫描即写、不依赖 beets。桌面引擎全格式自解，此字段只服务 Web 宿主：
+    /// 扫描即写。桌面引擎全格式自解，此字段只服务 Web 宿主：
     /// 浏览器解码集合因浏览器而异，列表据此给解不了的行打灰标（W6 真机矩阵
-    /// 项）。编码名列（codec）仍是 beets 同步的领地，这里刻意不取。
+    /// 项）。编码名列（codec）不由扫描器写（真解码信息在音频进程），新扫描
+    /// 恒 NULL，存量库遗留值保留。
     /// 未知为 null，UI 按可播处理。
     pub container: Option<String>,
 }

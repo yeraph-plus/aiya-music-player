@@ -14,7 +14,7 @@
 --   * 0011 → idx_albums_artwork / idx_artists_artwork
 -- 设计依据（数据层设计档案定盘，细节归档案）：
 --   * tracks 不暴露路径给 UI（locator/文件事实只存在于本库）
---   * 标签写操作归 beets，tracks 只存播放/展示需要的字段
+--   * 文件标签只读不改；tracks 只存播放/展示需要的字段
 --   * 队列规范化（queue_state 单行 + queue_items 位置表），不写 JSON 整行
 --   * 搜索用 title_norm + LIKE（FTS5 的两字中文坑已验证，不上）
 --   * 路径对账键 path_lower（Windows 大小写不敏感语义）直接内联，
@@ -73,8 +73,7 @@ CREATE TABLE tracks (
   size_bytes  INTEGER NOT NULL DEFAULT 0,
   mtime       INTEGER NOT NULL DEFAULT 0,
   availability TEXT NOT NULL DEFAULT 'online' CHECK (availability IN ('online','offline','missing')),
-  beets_item_id INTEGER,                 -- 关联回 beets；可空不唯一
-  -- 标签 genre：智能/动态歌单的规则数据源（beets DumpItem 同步迁移）
+  -- 标签 genre：智能/动态歌单的规则数据源（扫描器自文件标签写入）
   genre        TEXT,
   genre_norm   TEXT
 );

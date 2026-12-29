@@ -58,7 +58,7 @@ pub struct StagedArtwork {
 
 /// 算 hash + 原子落盘。**不碰数据库**，可在解析线程池里并发调用。
 ///
-/// 为什么从 `save_artwork` 里拆出来：SQLite 连接归入库线程
+/// 为什么把 `link` 从 `stage` 里拆出来：SQLite 连接归入库线程
 /// 独占，解析线程没有 conn；而"hash 一张几 MB 的封面 + 写盘"正是典型的
 /// 可并行工作。拆开后解析侧就能就地完成落盘，交给入库线程的只是几十字节的
 /// `StagedArtwork`，而不是每首几百 KB 的图字节。
@@ -120,18 +120,6 @@ pub fn link(conn: &Connection, staged: &StagedArtwork, now: i64) -> DbResult<Art
     })
 }
 
-/// 一步到位的兼容入口：`stage` + `link`。串行调用方（测试、beets 导入）用它。
-pub fn save_artwork(
-    conn: &Connection,
-    cache_dir: &Path,
-    data: &[u8],
-    mime: Option<&str>,
-    now: i64,
-) -> DbResult<ArtworkRecord> {
-    let staged = stage(cache_dir, data, mime)?;
-    link(conn, &staged, now)
-}
-
 /// 按 artwork id 取记录（协议层用；hash 只取 24 位，防路径穿越交给调用方 basename）。
 pub fn find_artwork(conn: &Connection, id: &str) -> DbResult<Option<(String, String)>> {
     // 返回 (cache_key, mime)
@@ -173,8 +161,8 @@ pub fn gc_unreferenced(conn: &Connection, cache_dir: &Path) -> DbResult<usize> {
 /// 实体封面回填：albums/artists 的 `artwork_id` 从曲目聚合——取曲目中
 /// **出现次数最多**的封面（并列取 id 最小，稳定），曲目全部无封面时清 NULL。
 /// 没有回填时这两列恒 NULL，专辑宫格只能显示占位图、
-/// 内页走"首曲封面"回落（首曲被删则封面跳变）。调用时机：扫描收尾与
-/// beets 同步收尾各一次，对存量库等价于持续回填；迁移 0006 做首次回填。
+/// 内页走"首曲封面"回落（首曲被删则封面跳变）。调用时机：扫描收尾各一次，
+/// 对存量库等价于持续回填；迁移 0006 做首次回填。
 ///
 /// **必须在 gc_unreferenced 之前调用**：回填建立的实体引用要先于
 /// "删无引用封面"的对账，否则刚该被引用的原图会被 GC 误删。
@@ -207,13 +195,15 @@ mod tests {
     use crate::db::open_in_memory;
 
     #[test]
-    fn save_dedupes_by_hash_and_writes_original() {
+    fn stage_link_dedupes_by_hash_and_writes_original() {
         let dir = tempfile::tempdir().unwrap();
         let conn = open_in_memory().unwrap();
         let png = vec![0x89u8, b'P', b'N', b'G', 1, 2, 3, 4];
 
-        let r1 = save_artwork(&conn, dir.path(), &png, Some("image/png"), 1).unwrap();
-        let r2 = save_artwork(&conn, dir.path(), &png, Some("image/png"), 2).unwrap();
+        let staged1 = stage(dir.path(), &png, Some("image/png")).unwrap();
+        let r1 = link(&conn, &staged1, 1).unwrap();
+        let staged2 = stage(dir.path(), &png, Some("image/png")).unwrap();
+        let r2 = link(&conn, &staged2, 2).unwrap();
         assert_eq!(r1.id, r2.id, "same bytes → same id");
         assert!(r1.id.starts_with("aw_"));
 
@@ -226,7 +216,8 @@ mod tests {
         assert_eq!(mime, "image/png");
 
         // 未知 mime 且非图片 → 兜底 octet-stream
-        let r3 = save_artwork(&conn, dir.path(), b"???unknown", None, 3).unwrap();
+        let staged3 = stage(dir.path(), b"???unknown", None).unwrap();
+        let r3 = link(&conn, &staged3, 3).unwrap();
         let (_, mime3) = find_artwork(&conn, &r3.id).unwrap().unwrap();
         assert_eq!(mime3, "application/octet-stream");
     }
