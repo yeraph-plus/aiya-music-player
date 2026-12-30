@@ -494,7 +494,7 @@ fn lrc_time_ms(ts: &str) -> Option<i64> {
     };
     let mm: i64 = mm.trim().parse().ok()?;
     let ss: i64 = ss.trim().parse().ok()?;
-    if mm < 0 || ss < 0 || ss >= 60 {
+    if mm < 0 || !(0..60).contains(&ss) {
         return None;
     }
     let frac_ms: i64 = match frac.len() {
