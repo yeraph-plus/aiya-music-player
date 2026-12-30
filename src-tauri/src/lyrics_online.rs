@@ -251,7 +251,9 @@ fn form_encode(s: &str) -> String {
 /// - 时长闸：双方时长都已知时 |diff| ≤ 3000ms，硬性淘汰；
 /// - 排序：名称相等 > 包含；艺人相等 > 包含；并列取搜索序（源自己的
 ///   相关度排序不丢）。
-fn pick(candidates: &[Candidate], meta: &TrackMeta) -> Option<&Candidate> {
+/// 生命周期：返回值只借 `candidates`（meta 仅读，不入返回）——两个输入引用
+/// 且返回一个借用时必须显式标注，否则 E0106。
+fn pick<'a>(candidates: &'a [Candidate], meta: &TrackMeta) -> Option<&'a Candidate> {
     let want = norm_key(&meta.title);
     let want_artist = norm_key(&meta.artist);
     let mut best: Option<(i32, usize)> = None;

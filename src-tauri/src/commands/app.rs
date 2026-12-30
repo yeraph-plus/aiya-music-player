@@ -256,6 +256,8 @@ pub(crate) async fn lyrics_get(
     let db = state.db().clone();
     let lyrics_dir = state.lyrics_dir.clone();
     let online = state.setting_flag("lyricsOnline", true);
+    // DB 查询闭包要 move 走一份 track_id；缓存文件名还要用同一个值
+    let track_id_for_db = track_id.clone();
     let lyrics = tauri::async_runtime::spawn_blocking(move || -> Result<_, dto::ApiError> {
         let row: Option<(String, String, String, String, Option<i64>)> = db
             .send(move |conn| {
@@ -267,7 +269,7 @@ pub(crate) async fn lyrics_get(
                          LEFT JOIN artists ar ON ar.id = t.artist_id \
                          LEFT JOIN albums al ON al.id = t.album_id \
                          WHERE t.id = ?1",
-                        [&track_id],
+                        [&track_id_for_db],
                         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
                     )
                     .ok())
