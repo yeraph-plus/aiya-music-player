@@ -369,10 +369,7 @@ mod tests {
         assert_eq!(norm_key("晴天（伴奏）"), norm_key("晴天"));
         // 两层封顶：三层后缀剥两层后停（保留一层时尾部空白同步去掉）
         assert_eq!(norm_key("歌 (Live) (Remix)"), norm_key("歌"));
-        assert_eq!(
-            norm_key("歌 (Live) (Remix) (Extra)"),
-            norm_key("歌 (Live)")
-        );
+        assert_eq!(norm_key("歌 (Live) (Remix) (Extra)"), norm_key("歌 (Live)"));
         // 没有配对开括号不动
         assert_eq!(norm_key("晴天)"), "晴天)");
         // 空白与小写
