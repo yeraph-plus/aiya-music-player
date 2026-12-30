@@ -1,7 +1,7 @@
 # 82 · 在线歌词获取实施：三层获取 + 网易云/LRCLIB 双源（2026-12-30）
 
-> 类型：实施　状态：已推送待 CI（本批后端为契约纯改动：不改 DTO、不加命令，
-> `lyrics_get` 行为扩展；ts-rs 契约零变化）
+> 类型：实施　状态：已合入 main，CI 全绿（run 52703106296，2026-12-30；
+> 提交链 7605c1e→312a58c→5a5a739→4c72a18→320c8ee→f92d37b→6749989→0d3b389→d9b6d1d）
 > 关联：docs/81（调研与接口实测）、docs/72（代理评估——本批未引入代理依赖）。
 
 ## 1 · 落了什么
@@ -56,6 +56,29 @@
 - **欠（真机面）**：dev:ui 是 mock（离线只走 ①② 层），在线层要真机起 Tauri
   壳验证；`lyricsOnline` 的设置 UI 开关未做；缓存文件手工破坏（坏 lrc、
   超限文件）的表现只做了代码级约束，未真机回归。
+
+## 3-1 · CI 修复批实录（同日，5 轮红 → 绿）
+
+首推后 CI 连续抓出五类问题，全部按 annotations/日志修复：
+
+1. **E0106/E0382 编译错**（312a58c）：`pick` 两输入引用返回借用需显式
+   `'a`；`track_id` 被 DB 闭包 move 后缓存文件名再借用 → clone 分身。
+   本地无工具链，编译错只能靠 CI 实报——这是本批最大成本。
+2. **RustSec 新披露漏洞**（4c72a18，runner 代跑）：zbus 5.19.1/zvariant
+   5.15.1（RUSTSEC-2026-0740/0741，2026-12-29 披露，与功能无关）。
+   本机 cargo 无法跑（Docker 容器内 crates.io 直连/走宿主代理均超时），
+   改挂**临时 workflow_dispatch 工作流**由 runner 跑 `cargo update` 提交
+   lock，完成后删工作流（320c8ee）。连带：aiya 块补 ureq/percent-encoding、
+   windows-sys 归一 0.61.2、新增 syn 3.0.9/zcheapstr 1.2.0。
+3. **测试断言口径错**（f92d37b/0d3b389）：`strip` 轮间要 trim 尾空白
+   （`"歌 (Live) (Remix) "` 尾部空格让第二轮看不到 `)`）；封顶语义改直测
+   strip（norm 会把剩下一层也剥掉，norm 对 norm 比较不出封顶）。
+   修复前全测试集先经 **Python 镜像仿真 13 项全过**
+   （`output/lyrics-sim-2026-12-30/sim_test.py` 留档），再上 CI。
+4. **rustfmt 折叠口径**（6749989）：断言含 CJK 计宽，97 列也会被要求
+   多行折叠——单行/多行不要猜，以 `rustfmt --check` 的 diff 为准。
+5. **clippy doc_lazy_continuation**（d9b6d1d）：doc 列表与新段落间必须
+   空一行，否则懒续行报错。
 
 ## 4 · 后续批清单
 
