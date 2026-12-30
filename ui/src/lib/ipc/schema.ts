@@ -38,6 +38,8 @@ export const settingsSchema = z
     rememberPosition: z.boolean().optional(),
     preventSleep: z.boolean().optional(),
     closeToTray: z.boolean().optional(),
+    /** 在线歌词获取（docs/81/82）：宿主 lyrics_get 第三层读同一键 */
+    lyricsOnline: z.boolean().optional(),
     /** 自动刷新间隔（秒，0 = 关掉定时；下限由宿主夹到 10） */
     refreshSeconds: z.number().int().min(0).max(3600).optional(),
     shortcuts: z.record(z.string(), z.string()).optional(),

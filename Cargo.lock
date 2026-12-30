@@ -25,6 +25,7 @@ dependencies = [
  "aiya-data",
  "aiya-dto",
  "aiya-player",
+ "base64",
  "image",
  "miow",
  "percent-encoding",

@@ -31,6 +31,8 @@ aiya-player = { path = "../crates/aiya-player" }
 # 命令 DTO 与拖放分类（自本 crate 迁出为共享层，server 复用同一契约源）
 aiya-dto = { path = "../crates/aiya-dto" }
 aiya-audio = { path = "../crates/aiya-audio" }
+# docs/83：酷狗歌词源的下载响应是 base64 的 lrc 明文
+base64.workspace = true
 # 在线歌词（docs/81）：同步 HTTP 与参数编码，模式与 HLS 一致（同步阻塞线程）
 ureq.workspace = true
 percent-encoding.workspace = true

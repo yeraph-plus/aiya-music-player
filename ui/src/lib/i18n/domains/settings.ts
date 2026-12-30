@@ -87,6 +87,9 @@ export const settingsZh = {
   'settings.playback.autoplayOnStart.hint': '打开应用就接着放上次那一首；关闭则停在暂停状态',
   'settings.playback.rememberPosition': '记住播放进度',
   'settings.playback.rememberPosition.hint': '下次启动从上次停下的位置继续；关闭则每次从头开始',
+  'settings.playback.lyricsOnline': '在线歌词获取',
+  'settings.playback.lyricsOnline.hint':
+    '本地 .lrc 与缓存都没有时，按 网易云 → LRCLIB → 酷狗 顺序自动获取并落缓存；关闭后只读本地歌词',
   'settings.playback.preventSleep': '播放时阻止系统休眠',
   'settings.playback.preventSleep.hint': '只阻止系统睡眠，屏幕仍会按系统设置熄掉',
   'settings.playback.normalizeVolume': '音量归一化',
@@ -255,6 +258,9 @@ export const settingsEn: Record<keyof typeof settingsZh, string> = {
   'settings.playback.rememberPosition': 'Remember playback position',
   'settings.playback.rememberPosition.hint':
     'Next launch continues from where you left off; when off playback starts from the beginning',
+  'settings.playback.lyricsOnline': 'Online lyrics',
+  'settings.playback.lyricsOnline.hint':
+    'When no local .lrc or cached lyrics exist, fetches automatically (NetEase → LRCLIB → KuGou) and caches the result; turn off to use local lyrics only',
   'settings.playback.preventSleep': 'Prevent sleep while playing',
   'settings.playback.preventSleep.hint': 'Only prevents system sleep; the screen still turns off per system settings',
   'settings.playback.normalizeVolume': 'Volume normalization',

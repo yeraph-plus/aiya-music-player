@@ -169,6 +169,12 @@ export interface AppSettings {
   /** 关闭窗口时最小化到托盘而不是退出 */
   closeToTray: boolean;
   /**
+   * 在线歌词获取（docs/81/82）：本地 .lrc 与下载缓存都没有时，自动按
+   * 网易云 → LRCLIB → 酷狗顺序在线获取并落缓存。宿主 `lyrics_get`
+   * 读同一键（settings.json 的 `lyricsOnline`），两侧默认值必须一致。
+   */
+  lyricsOnline: boolean;
+  /**
    * 自动刷新曲库的间隔（秒）。0 = 仅保留"切回窗口时刷新"。
    *
    * 可配而非固定 30 s：大库一次刷新需遍历数万条目录记录，需要更慢的节奏；频繁
@@ -264,6 +270,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   preventSleep: true,
   // 默认关：关窗即退出是既有行为
   closeToTray: false,
+  // 在线歌词默认开（与宿主 setting.rs 的 DEFAULT_SETTINGS 一致）
+  lyricsOnline: true,
   // 30 秒：外部改标签/搬文件能在半分钟内体现，而一次增量扫描只有几十毫秒
   refreshSeconds: 30,
   // 90 天：兼顾轻量用户与"还在听"的语义

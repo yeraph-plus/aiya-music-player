@@ -50,8 +50,9 @@
    （**明文 http**，无头也通）。返回 `data.info[]`：`hash`、`duration`(s)、
    `songname/singername/album_name`、`album_audio_id`。
 2. **取词候选**：`GET http://krcs.kugou.com/search?ver=1&man=yes&client=mobi&keyword=<kw>&duration=<ms>&hash=<hash>`
-   返回 `candidates[]`：`id` + `accesskey`（**expire:7200 秒时效**）、
-   `duration`(ms)、`language`、`krctype`。
+   返回**顶层** `candidates[]`（不在 data 下——2026-12-30 二批复测纠正）：
+   `id` + `accesskey`（**expire:7200 秒时效**）、`duration`(ms)、`language`、
+   `krctype`。
 3. **下载**：`GET http://lyrics.kugou.com/download?ver=1&client=pc&id=<id>&accesskey=<key>&fmt=lrc&charset=utf8`
    返回 `content` = **base64 的标准 lrc 明文**（实测 2615 字节直出
    `[ti:晴天]` 头）。`fmt=krc` 才是加密逐字格式，取 lrc 不碰解密。

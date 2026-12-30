@@ -636,6 +636,18 @@
           />
         </div>
 
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">{t('settings.playback.lyricsOnline')}</div>
+            <div class="setting-hint">{t('settings.playback.lyricsOnline.hint')}</div>
+          </div>
+          <Switch
+            label={t('settings.playback.lyricsOnline')}
+            checked={settings.lyricsOnline}
+            onchange={(checked) => apply({ lyricsOnline: checked })}
+          />
+        </div>
+
         {#if caps.preventSleep}
           <div class="setting-row">
             <div>
