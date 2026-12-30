@@ -1,4 +1,3 @@
-import type { ApiError } from './ipc/generated/ApiError';
 import type { Lyrics } from './ipc/generated/Lyrics';
 
 /**
@@ -12,8 +11,9 @@ import type { Lyrics } from './ipc/generated/Lyrics';
  *
  * 切回一首加载过的歌会被它拦住——既不重发请求也不重发缓存，面板就在 A 的
  * 标题下渲染 B 的歌词（纯音乐与有词歌交替时必现）。改成 `cache: Map`：命中
- * 且不是当前曲目 → 直接重发缓存；只有"确认没有"（notFound/invalidArg）才进
- * 负缓存，临时性失败（io/设备丢失）允许下次重试。
+ * 且不是当前曲目 → 直接重发缓存。在线歌词接入后的语义（docs/82）：
+ * "确认无匹配"走成功路径回空 Lyrics（照常缓存），传输失败回 `Io` retryable
+ * ——所有 `catch` 到的失败都是临时性的，一律不进负缓存，下次切曲自然重试。
  */
 
 export interface LyricsState {
@@ -25,7 +25,7 @@ export interface LyricsState {
 const CACHE_LIMIT = 500;
 
 export class LyricsLoader {
-  /** trackId → 歌词；值 null = 已确认没有歌词（负缓存） */
+  /** trackId → 歌词（空 Lyrics = 已确认没有，与"没加载过"区分开） */
   private cache = new Map<string, Lyrics | null>();
   private current: string | null = null;
   private request = 0;
@@ -65,14 +65,11 @@ export class LyricsLoader {
         this.remember(trackId, lyrics);
         this.publish({ lyrics, loading: false, trackId });
       })
-      .catch((e) => {
+      .catch(() => {
         if (ticket !== this.request) return;
-        // 只有"确认没有"才进负缓存；io/设备丢失等临时性失败允许下次重试。
-        // 非契约形状的异常（不该发生）同样不缓存。
-        const code = (e as ApiError | undefined)?.code;
-        if (code === 'notFound' || code === 'invalidArg') {
-          this.remember(trackId, null);
-        }
+        // 在线歌词语义下（docs/82）："确认无匹配"走成功路径回空 Lyrics，
+        // 能到这里全是临时性失败（Io retryable）——一律不进负缓存，
+        // 下次切曲自然重试。
         this.publish({ lyrics: null, loading: false, trackId });
       });
   }
@@ -85,7 +82,7 @@ export class LyricsLoader {
     this.publish({ lyrics: null, loading: false, trackId: null });
   }
 
-  private remember(trackId: string, lyrics: Lyrics | null): void {
+  private remember(trackId: string, lyrics: Lyrics): void {
     if (this.cache.size >= CACHE_LIMIT) this.cache.clear();
     this.cache.set(trackId, lyrics);
   }

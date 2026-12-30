@@ -134,7 +134,9 @@ fn netease(agent: &Agent, meta: &TrackMeta) -> Result<Option<String>, String> {
                 .and_then(Value::as_str)
                 .unwrap_or_default()
                 .to_string();
-            let duration_ms = s.get("duration").and_then(Value::as_i64);
+            // duration=0 是"未知时长"（网易对部分条目这么报），不能进 ±3s 闸，
+            // 否则官方曲被硬淘汰 → Ok(empty) → UI 负缓存把有的词钉成没有
+            let duration_ms = s.get("duration").and_then(Value::as_i64).filter(|d| *d > 0);
             Some(Candidate {
                 name,
                 artist,
