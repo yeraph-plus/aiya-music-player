@@ -68,5 +68,6 @@ pub(crate) const DEFAULT_SETTINGS: &str = r#"{
   "closeToTray": false,
   "refreshSeconds": 30,
   "historyDays": 90,
+  "lyricsOnline": true,
   "shortcuts": {}
 }"#;

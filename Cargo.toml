@@ -32,6 +32,8 @@ wasapi = "0.26.0"
 ts-rs = "12"
 # docs/22 G3：HLS 拉流（ureq 同步阻塞）与 URL 相对地址解析
 ureq = { version = "2", default-features = false, features = ["tls", "gzip"] }
+# docs/81：在线歌词的表单/查询参数百分号编码（网易云表单体、LRCLIB 查询串）
+percent-encoding = "2"
 url = "2"
 # Web 版服务端壳（docs/65）：axum HTTP + SSE，tower-http 供 Range 静态服务与 CORS
 axum = { version = "0.8", features = ["ws"] }

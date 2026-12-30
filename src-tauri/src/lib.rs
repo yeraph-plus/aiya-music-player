@@ -23,6 +23,7 @@ mod app_id;
 mod drop;
 pub use aiya_dto as dto;
 mod logging;
+mod lyrics_online;
 mod paths;
 mod proc;
 mod pump;
@@ -49,7 +50,8 @@ use commands::player::{
 };
 use setting::{detect_system_language, setting_get, setting_set, DEFAULT_SETTINGS};
 use state::{
-    default_artwork_dir, default_db_path, fatal_dialog, now_ms_u64, AppState, AudioStateSnapshot,
+    default_artwork_dir, default_db_path, default_lyrics_dir, fatal_dialog, now_ms_u64, AppState,
+    AudioStateSnapshot,
 };
 
 /// 便携版环境准备（`main` 在建任何窗口之前调用，见 `paths::prepare_portable_env`）。
@@ -143,6 +145,9 @@ pub fn run() {
             let artwork_dir = default_artwork_dir(app.handle());
             let _ = std::fs::create_dir_all(artwork_dir.join("originals"));
             let _ = std::fs::create_dir_all(artwork_dir.join("thumbs"));
+            // 在线歌词缓存根（docs/81）；建不出不拦启动，取词时写失败只是不缓存
+            let lyrics_dir = default_lyrics_dir(app.handle());
+            let _ = std::fs::create_dir_all(&lyrics_dir);
             // launch 内部已做首连降级（失败不再 Err），保留 map_err 作为兜底。
             let engine = sidecar::SidecarHandle::launch()
                 .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
@@ -208,6 +213,7 @@ pub fn run() {
                 db: Mutex::new(db),
                 db_path,
                 artwork_dir,
+                lyrics_dir,
                 player: Mutex::new(aiya_player::PlayerActor::new()),
                 engine: Mutex::new(engine),
                 scanning,

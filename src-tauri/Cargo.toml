@@ -31,6 +31,9 @@ aiya-player = { path = "../crates/aiya-player" }
 # 命令 DTO 与拖放分类（自本 crate 迁出为共享层，server 复用同一契约源）
 aiya-dto = { path = "../crates/aiya-dto" }
 aiya-audio = { path = "../crates/aiya-audio" }
+# 在线歌词（docs/81）：同步 HTTP 与参数编码，模式与 HLS 一致（同步阻塞线程）
+ureq.workspace = true
+percent-encoding.workspace = true
 # 音频 sidecar 的命名管道连接（协议 JSON 帧走 stdio，管道供 stdout 用）
 miow.workspace = true
 tokio = { version = "1", features = ["time"] }

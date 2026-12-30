@@ -52,6 +52,9 @@ pub struct AppState {
     pub(crate) db_path: PathBuf,
     /// 封面缓存根：<app_data>/cache/artwork（originals/ + thumbs/）
     pub(crate) artwork_dir: PathBuf,
+    /// 歌词缓存根：<app_data>/cache/lyrics（docs/81：在线下载的 .lrc 落这里，
+    /// 文件名 = <track_id>.lrc；与封面同走 data_root，便携判定自动成立）
+    pub(crate) lyrics_dir: PathBuf,
     /// 播放状态机（C2：唯一真源）
     pub(crate) player: Mutex<aiya_player::PlayerActor>,
     /// 音频 sidecar（C3：独立进程 + 命名管道，崩溃隔离）
@@ -210,6 +213,11 @@ pub(crate) fn default_db_path(app: &AppHandle) -> PathBuf {
 
 pub(crate) fn default_artwork_dir(app: &AppHandle) -> PathBuf {
     paths::data_root(app).join("cache").join("artwork")
+}
+
+/// 在线歌词缓存目录（docs/81 第二层：命中即离线可用）。
+pub(crate) fn default_lyrics_dir(app: &AppHandle) -> PathBuf {
+    paths::data_root(app).join("cache").join("lyrics")
 }
 
 /// 启动期致命错误的唯一用户可见出口：release 无控制台、setup 失败时窗口还没建，

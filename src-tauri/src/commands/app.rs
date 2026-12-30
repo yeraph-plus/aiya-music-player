@@ -234,36 +234,90 @@ pub(crate) fn app_open_url(url: String) -> Result<(), dto::ApiError> {
 
 /* library 命令 */
 
-/// 歌词（P4）：同目录同名 .lrc → 解析。没找到回 `found=false`（UI 显示"暂无"，
-/// 不当错误）。trackId 是自有库的 tracks.id。
+/// 歌词（P4→docs/81 三层化）：① 同目录同名 .lrc → ② 已下载缓存
+/// `<lyrics_dir>/<track_id>.lrc` → ③ 在线获取（网易云 → LRCLIB，可经
+/// `lyricsOnline` 设置关）。任何一层命中即返回。
+///
+/// 返回语义与 UI 负缓存对齐（`ui/src/lib/lyrics-loader.ts`）：
+/// - `Ok(empty)` = 确认没有（同位无文件 + 无缓存 + 在线确认无匹配，或
+///   在线开关关闭）→ UI 记负缓存，不再重复请求；
+/// - `Err(Io)` = 在线获取的传输层失败 → UI 不记负缓存，下次切到可重试。
+///
+/// trackId 是自有库的 tracks.id；`stream:`/`file:` 临时项查不到行，走
+/// `empty`（在线获取需要 title/artist 元数据，临时项没有，不覆盖）。
 #[tauri::command]
 pub(crate) async fn lyrics_get(
     state: State<'_, AppState>,
     track_id: String,
 ) -> Result<dto::lyrics::Lyrics, dto::ApiError> {
-    // async + spawn_blocking：每次切曲要干等一次 DB 往返（查 path）加一次
-    // .lrc 文件读（磁盘 IO，网络盘/杀软下几十毫秒起步），换曲瞬间主线程正好
-    // 忙着渲染。DbHandle 是克隆型句柄（db.rs §161）。
+    // async + spawn_blocking：每次切曲要干等一次 DB 往返 + 一次磁盘 IO，
+    // 在线层还有最多 3 次网络请求（6s 超时），换曲瞬间主线程正忙。DbHandle
+    // 是克隆型句柄（db.rs §161）。
     let db = state.db().clone();
+    let lyrics_dir = state.lyrics_dir.clone();
+    let online = state.setting_flag("lyricsOnline", true);
     let lyrics = tauri::async_runtime::spawn_blocking(move || -> Result<_, dto::ApiError> {
-        let path: Option<String> = db
+        let row: Option<(String, String, String, String, Option<i64>)> = db
             .send(move |conn| {
                 Ok(conn
-                    .query_row("SELECT path FROM tracks WHERE id = ?1", [&track_id], |r| {
-                        r.get(0)
-                    })
+                    .query_row(
+                        "SELECT t.path, t.title, \
+                         COALESCE(ar.name, ''), COALESCE(al.title, ''), t.duration_ms \
+                         FROM tracks t \
+                         LEFT JOIN artists ar ON ar.id = t.artist_id \
+                         LEFT JOIN albums al ON al.id = t.album_id \
+                         WHERE t.id = ?1",
+                        [&track_id],
+                        |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+                    )
                     .ok())
             })
             .map_err(dto::ApiError::from)?;
-        let Some(path) = path else {
+        let Some((path, title, artist, album, duration_ms)) = row else {
             return Ok(dto::lyrics::Lyrics::empty());
         };
-        Ok(
-            match aiya_data::lyrics::read_lyrics(std::path::Path::new(&path)) {
-                Some(parsed) => parsed.into(),
-                None => dto::lyrics::Lyrics::empty(),
-            },
-        )
+        // ① 同位 .lrc
+        if let Some(parsed) = aiya_data::lyrics::read_lyrics(std::path::Path::new(&path)) {
+            return Ok(parsed.into());
+        }
+        // ② 已下载缓存
+        let cache = lyrics_dir.join(format!("{track_id}.lrc"));
+        if let Ok(bytes) = std::fs::read(&cache) {
+            return Ok(aiya_data::lyrics::parse_lrc(&bytes).into());
+        }
+        // ③ 在线获取（设置可关；默认开）
+        if !online {
+            return Ok(dto::lyrics::Lyrics::empty());
+        }
+        let meta = crate::lyrics_online::TrackMeta {
+            title,
+            artist,
+            album,
+            duration_ms,
+        };
+        match crate::lyrics_online::fetch(&meta) {
+            Ok(Some(text)) => {
+                // 原子写缓存（tmp+rename，与缩略图缓存同款）；失败不影响本次返回
+                let tmp = cache.with_extension(format!("tmp.{}", std::process::id()));
+                if std::fs::write(&tmp, &text).is_ok() {
+                    let _ = std::fs::rename(&tmp, &cache);
+                }
+                Ok(aiya_data::lyrics::parse_lrc(text.as_bytes()).into())
+            }
+            // 各源都答了、确认无匹配：UI 可负缓存
+            Ok(None) => Ok(dto::lyrics::Lyrics::empty()),
+            Err(reason) => {
+                // 传输层失败：不缓存，允许下次重试；detail 进最近错误台账
+                tracing::warn!(reason = %reason, "在线歌词获取失败");
+                let mut err = dto::ApiError::new(
+                    dto::ApiErrorCode::Io,
+                    "在线歌词获取失败（网络不可用或源不可达）",
+                );
+                err.detail = Some(reason);
+                err.retryable = true;
+                Err(err)
+            }
+        }
     })
     .await
     .map_err(dto::ApiError::internal)??;
