@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "aiya"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "aiya-audio",
  "aiya-data",
@@ -49,7 +49,7 @@ dependencies = [
 
 [[package]]
 name = "aiya-audio"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -65,7 +65,7 @@ dependencies = [
 
 [[package]]
 name = "aiya-audio-host"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "aiya-audio",
  "miow",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "aiya-data"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "base64 0.23.1",
  "encoding_rs",
@@ -98,7 +98,7 @@ dependencies = [
 
 [[package]]
 name = "aiya-dto"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "aiya-data",
  "aiya-player",
@@ -109,7 +109,7 @@ dependencies = [
 
 [[package]]
 name = "aiya-player"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -119,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "aiya-server"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "aiya-data",
  "aiya-dto",
