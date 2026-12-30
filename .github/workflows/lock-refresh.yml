@@ -15,7 +15,6 @@ jobs:
       - name: 升级 zbus/zvariant 补丁版
         run: |
           cargo update -p zbus@5.19.1 --precise 5.19.2
-          cargo update -p zvariant@5.15.1 --precise 5.15.2
           git diff --stat Cargo.lock
       - name: 提交并推送
         run: |
