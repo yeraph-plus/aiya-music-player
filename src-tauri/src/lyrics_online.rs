@@ -311,11 +311,13 @@ fn norm_key(s: &str) -> String {
 }
 
 /// 去尾部括号组：`晴天 (Live)` → `晴天`。最多两层（`歌 (Live) (Remix)`）。
-/// 只有闭了没开（`晴天)`）时不动——截到开括号找不到就是脏数据，保原样。
+/// 每轮剥完先 trim 尾空白再进下一轮（`"歌 (Live) (Remix) "` 尾部空格会让
+/// 第二轮看不到 `)` 而提前停）。只有闭了没开（`晴天)`）时不动——截到开
+/// 括号找不到就是脏数据，保原样。
 fn strip_trailing_bracket_groups(s: &str) -> &str {
     let opens = ['(', '（'];
     let closes = [')', '）'];
-    let mut cur = s;
+    let mut cur = s.trim_end();
     for _ in 0..2 {
         let Some(last) = cur.chars().last() else {
             break;
@@ -330,7 +332,7 @@ fn strip_trailing_bracket_groups(s: &str) -> &str {
             }
         }
         match open_pos {
-            Some(i) => cur = &cur[..i],
+            Some(i) => cur = cur[..i].trim_end(),
             None => break,
         }
     }
@@ -365,10 +367,11 @@ mod tests {
         // 方括号组不剥（LRC [tag] 是元数据语法，剥了会把 [Intro] 之类
         // 结构信息当版本后缀）；全角圆括号要剥
         assert_eq!(norm_key("晴天（伴奏）"), norm_key("晴天"));
-        // 两层封顶
+        // 两层封顶：三层后缀剥两层后停（保留一层时尾部空白同步去掉）
+        assert_eq!(norm_key("歌 (Live) (Remix)"), norm_key("歌"));
         assert_eq!(
             norm_key("歌 (Live) (Remix) (Extra)"),
-            norm_key("歌 (Extra)")
+            norm_key("歌 (Live)")
         );
         // 没有配对开括号不动
         assert_eq!(norm_key("晴天)"), "晴天)");
