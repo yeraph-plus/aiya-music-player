@@ -26,6 +26,7 @@ import type {
   Diagnostics,
   DroppedItem,
   EqSettings,
+  FileTransferStarted,
   HistoryStats,
   LibraryRoots,
   LibraryStats,
@@ -952,6 +953,81 @@ export class MockBackend {
     const count = this.playlistItems.get(id)?.length ?? 0;
     if (count === 0) throw new Error('歌单为空');
     return { path, count };
+  }
+
+  /* files：文件搬运（docs/84）——模拟进度帧与终态，验证弹窗的全生命周期 */
+
+  /** jobId → 未触发的定时器句柄；cancel 按它掐掉还在路上的帧 */
+  private transferTimers = new Map<string, ReturnType<typeof setTimeout>[]>();
+
+  fileTransferStart(a: {
+    scope: { kind: string; id?: string };
+    targetDir: string;
+    options?: { mode?: 'copy' | 'move'; includeLyrics?: boolean; namePolicy?: 'skip' | 'rename'; folder?: string };
+  }): FileTransferStarted {
+    if (this.transferTimers.size > 0) {
+      throw { code: 'busy', message: 'another file transfer is running', detail: null, retryable: true };
+    }
+    const id = a.scope?.kind === 'playlist' ? (a.scope.id ?? '') : '';
+    const planned = this.playlistItems.get(id)?.length ?? 0;
+    if (planned === 0) throw new Error('歌单为空');
+    const jobId = `mock-transfer-${Date.now()}`;
+    const mode = a.options?.mode ?? 'copy';
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    for (let i = 1; i <= planned; i++) {
+      timers.push(
+        setTimeout(() => {
+          this.emitter.emit('files:progress', {
+            jobId,
+            done: i,
+            total: planned,
+            currentFile: `track-${String(i).padStart(3, '0')}.flac`,
+          });
+        }, 40 * i),
+      );
+    }
+    timers.push(
+      setTimeout(() => {
+        this.transferTimers.delete(jobId);
+        this.emitter.emit('files:done', {
+          jobId,
+          mode,
+          targetDir: a.options?.folder ? `${a.targetDir}\\${a.options.folder}` : a.targetDir,
+          transferred: planned,
+          lrcTransferred: planned,
+          renamed: 0,
+          skipped: 0,
+          cancelled: false,
+          failures: [],
+        });
+      }, 40 * planned + 80),
+    );
+    this.transferTimers.set(jobId, timers);
+    return { jobId, planned, folder: a.options?.folder ?? null };
+  }
+
+  fileTransferCancel(jobId: string): { cancelled: boolean } {
+    const timers = this.transferTimers.get(jobId);
+    if (!timers) return { cancelled: false };
+    timers.forEach(clearTimeout);
+    this.transferTimers.delete(jobId);
+    this.emitter.emit('files:done', {
+      jobId,
+      mode: 'copy',
+      targetDir: '',
+      transferred: 0,
+      lrcTransferred: 0,
+      renamed: 0,
+      skipped: 0,
+      cancelled: true,
+      failures: [],
+    });
+    return { cancelled: true };
+  }
+
+  fileTransferOpenTarget(_targetDir: string): RevealResult {
+    void _targetDir;
+    return { revealed: false, reason: '预览模式没有文件管理器' };
   }
 
   /* lyrics / history */

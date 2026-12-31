@@ -6,6 +6,7 @@ import { list } from '../stores/list.svelte';
 import { notify } from '../stores/notify.svelte';
 import { playlists } from '../stores/playlists.svelte';
 import { scan } from '../stores/scan.svelte';
+import { fileTask } from '../stores/fileTask.svelte';
 import { player } from '../stores/player.svelte';
 import { ui } from '../stores/ui.svelte';
 
@@ -41,6 +42,10 @@ export function boot(options: { onState: (state: PlayerState) => void }): () => 
 
   // 扫描进度：`done` 时由 scan store 统一收尾（统计/歌单/列表）
   cleanups.push(scan.watch());
+
+  // 文件搬运进度与终态（docs/84）：终态里 mode=move 会触发一次曲库扫描，
+  // 对账走的是同一条扫描收尾路径
+  cleanups.push(fileTask.watch());
 
   // 自动刷新的终态：有变化就重拉列表。
   // 与手动扫描共用同一条收尾路径 —— 两条链路的"扫完之后该做什么"必须一致，

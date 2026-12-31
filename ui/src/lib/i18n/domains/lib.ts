@@ -22,6 +22,10 @@ export const libZh = {
   'lib.menu.clear': '清空',
   'lib.menu.delete': '删除',
 
+  /* menu.ts：歌单右键的整理动作（docs/84）——文件搬去所选目录 */
+  'lib.menu.copyFilesTo': '拷贝文件到…',
+  'lib.menu.moveFilesTo': '移动文件到…',
+
   /* smart.ts：动态歌单规则校验（字段名经 validateRule 拼进错误文案） */
   'lib.smart.playCount': '播放次数',
   'lib.smart.ruleTextRequired': '{field}需填写内容',
@@ -68,6 +72,9 @@ export const libEn: Record<keyof typeof libZh, string> = {
   'lib.menu.moveDown': 'Move down',
   'lib.menu.clear': 'Clear',
   'lib.menu.delete': 'Delete',
+
+  'lib.menu.copyFilesTo': 'Copy files to…',
+  'lib.menu.moveFilesTo': 'Move files to…',
 
   'lib.smart.playCount': 'Play count',
   'lib.smart.ruleTextRequired': '{field} needs a value',

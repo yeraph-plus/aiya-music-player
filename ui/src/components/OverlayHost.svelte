@@ -34,6 +34,7 @@
   import { player } from '../stores/player.svelte';
   import { selection } from '../stores/selection.svelte';
   import { ui } from '../stores/ui.svelte';
+  import { fileTask } from '../stores/fileTask.svelte';
 
   /**
    * 浮层宿主：轻提示、两个右键菜单、五个对话框。
@@ -125,6 +126,8 @@
         },
         moveUp: () => void playlists.moveOrder(menu.playlist, -1),
         moveDown: () => void playlists.moveOrder(menu.playlist, 1),
+        copyFiles: () => void fileTask.startForPlaylist(menu.playlist, 'copy'),
+        moveFiles: () => void fileTask.startForPlaylist(menu.playlist, 'move'),
         clear: () => void playlists.clear(menu.playlist),
         remove: () => {
           overlay.dialog = { kind: 'deletePlaylist', playlist: menu.playlist };

@@ -10,6 +10,7 @@
  */
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import type { AudioModeEvent } from './generated/AudioModeEvent';
+import type { FileTransferDone, FileTransferProgress } from './generated';
 import type { PlayerState } from './generated/PlayerState';
 import type { DynamicJson } from './client';
 import { transport } from './transport';
@@ -56,4 +57,14 @@ export const events = {
 
   /** 音频实际输出状态（模式/时钟/缓冲/格式）。偶发，不可丢。 */
   audioMode: (cb: (e: AudioModeEvent) => void) => sub<AudioModeEvent>('audio:mode', cb),
+
+  /**
+   * 文件搬运进度（docs/84）：每文件一帧，低频（拷贝几百首也就是几百帧）。
+   * 消费方只有 fileTask store。
+   */
+  filesProgress: (cb: (p: FileTransferProgress) => void) =>
+    sub<FileTransferProgress>('files:progress', cb),
+
+  /** 文件搬运终态：receipt 不可丢（成功/取消/失败明细都在里面）。 */
+  filesDone: (cb: (r: FileTransferDone) => void) => sub<FileTransferDone>('files:done', cb),
 };

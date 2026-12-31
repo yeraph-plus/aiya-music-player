@@ -120,6 +120,18 @@ function dispatch(mock: MockBackend, cmd: string, a: Record<string, unknown>): u
     case 'playlist_export':
       return mock.playlistExport(a.id as string, a.path as string);
 
+    /* files：文件搬运（docs/84）——mock 模拟进度帧与终态，验证弹窗全生命周期 */
+    case 'file_transfer_start':
+      return mock.fileTransferStart(
+        a as unknown as Parameters<MockBackend['fileTransferStart']>[0],
+      );
+    case 'file_transfer_cancel':
+      return mock.fileTransferCancel(a.jobId as string);
+    case 'file_transfer_state':
+      return null;
+    case 'file_transfer_open_target':
+      return mock.fileTransferOpenTarget(a.targetDir as string);
+
     /* player */
     case 'player_state':
       return mock.playerStateNow();

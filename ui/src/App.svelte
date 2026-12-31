@@ -18,6 +18,7 @@
   import { Tooltip } from 'bits-ui';
   import AppShell from './components/AppShell.svelte';
   import OverlayHost from './components/OverlayHost.svelte';
+  import FileTaskModal from './components/FileTaskModal.svelte';
   import AlbumView from './views/AlbumView.svelte';
   import ArtistView from './views/ArtistView.svelte';
   import BrowseView from './views/BrowseView.svelte';
@@ -174,5 +175,6 @@
   </AppShell>
 
   <OverlayHost />
+  <FileTaskModal />
 </Tooltip.Provider>
 {/if}

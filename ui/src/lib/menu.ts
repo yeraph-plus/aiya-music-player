@@ -81,6 +81,10 @@ export interface PlaylistMenuActions {
   rename(): void;
   moveUp(): void;
   moveDown(): void;
+  /** 整理：拷贝文件到所选目录（平铺，docs/84） */
+  copyFiles(): void;
+  /** 整理：移动文件到所选目录（完成后触发曲库扫描对账） */
+  moveFiles(): void;
   clear(): void;
   remove(): void;
 }
@@ -99,6 +103,9 @@ export function playlistMenuItems(
       action: actions.moveDown,
       disabled: position.index < 0 || position.index >= position.total - 1,
     },
+    // 整理动作（拷贝/移动文件）：空歌单没有可搬的文件，禁用
+    { label: t('lib.menu.copyFilesTo'), action: actions.copyFiles, disabled: playlist.trackCount === 0 },
+    { label: t('lib.menu.moveFilesTo'), action: actions.moveFiles, disabled: playlist.trackCount === 0 },
     // 一致（曲目是真实入库行，不再是规则的投影），清空后点「刷新规则」可重新追加
     { label: t('lib.menu.clear'), action: actions.clear, disabled: playlist.trackCount === 0 },
     { label: t('lib.menu.delete'), action: actions.remove, danger: true },

@@ -21,6 +21,7 @@
   import { nav } from '../stores/nav.svelte';
   import { overlay } from '../stores/overlay.svelte';
   import { playlists } from '../stores/playlists.svelte';
+  import { fileTask } from '../stores/fileTask.svelte';
   import { ui } from '../stores/ui.svelte';
 
   /**
@@ -216,6 +217,17 @@
             }}
           >
             {t('library.clear')}
+          </Button>
+          <!-- 导出歌单（docs/84）：拷贝文件到所选目录并套一级歌单名文件夹；
+               与右键「拷贝文件到…」共用同一命令，差别只在 wrapFolder -->
+          <Button
+            disabled={currentPlaylist.trackCount === 0 || fileTask.starting || !!fileTask.running}
+            onclick={() => {
+              if (currentPlaylist) void fileTask.startForPlaylist(currentPlaylist, 'copy', { wrapFolder: true });
+            }}
+          >
+            {#snippet icon()}<Icon name="folder" size={12} />{/snippet}
+            {t('library.exportFiles')}
           </Button>
           <Button
             variant="danger"
