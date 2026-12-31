@@ -64,6 +64,23 @@ pub fn playlist_item_id() -> String {
     .to_string()
 }
 
+/// 文件搬运任务 ID（docs/84）：一次性身份，与 [`playlist_item_id`] 同一盐
+/// 思路（纳秒 + 进程内自增走 v5），盐里带 "job:" 前缀与歌单行 id 空间错开。
+pub fn job_id() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    let n = SEQ.fetch_add(1, Ordering::Relaxed);
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    Uuid::new_v5(
+        &NS_PLAYLIST_ITEM,
+        format!("job:{nanos}:{}", n & 0xffff).as_bytes(),
+    )
+    .to_string()
+}
+
 pub fn artwork_id(content_hash: &str) -> String {
     Uuid::new_v5(&NS_ARTWORK, content_hash.as_bytes()).to_string()
 }

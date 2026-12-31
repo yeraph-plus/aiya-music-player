@@ -27,6 +27,7 @@ const COMMAND_SRC: &str = concat!(
     include_str!("../src/commands/player.rs"),
     include_str!("../src/commands/library.rs"),
     include_str!("../src/commands/playlist.rs"),
+    include_str!("../src/commands/files.rs"),
 );
 
 /// web 命令面专属（桌面壳**不注册**）：推流频道命令族只路由在 aiya-server

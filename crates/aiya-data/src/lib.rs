@@ -18,6 +18,7 @@ pub mod repo;
 pub mod scanner;
 pub mod smart;
 pub mod station;
+pub mod transfer;
 
 pub use artwork::{find_artwork, link, stage, StagedArtwork, ARTWORK_SCHEME};
 pub use db::{open, open_conn, DbError, DbHandle, DbResult};

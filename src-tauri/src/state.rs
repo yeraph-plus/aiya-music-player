@@ -94,6 +94,21 @@ pub struct AppState {
     /// 这类开关每拍都要读。走 DB 就是每拍一次跨线程往返（DB 单 worker 串行），
     /// 泵会被自己的读库拖慢。启动时灌一次，`app_set_settings` 写入时同步。
     pub(crate) settings: Mutex<Value>,
+    /// 文件搬运任务槽：None = 空闲，Some = 全局唯一进行中任务。
+    /// Arc 让 spawn_blocking 线程持有同一份槽（收尾摘牌）。
+    pub(crate) file_job: Arc<Mutex<Option<FileJob>>>,
+}
+
+/// 文件搬运任务把手（docs/84：全局单任务真源，`file_job` 槽里的值）。
+///
+/// Arc 字段是为了执行线程收尾时能自己摘牌、自己写进度快照，命令面只在
+/// start/cancel/state 三个口短暂加锁。
+pub(crate) struct FileJob {
+    pub(crate) id: String,
+    /// 取消请求（执行循环在文件之间轮询，进行中的单个文件让它跑完）
+    pub(crate) cancel: Arc<AtomicBool>,
+    /// 进度快照（执行线程独写，`file_transfer_state` 读——窗口重开回填用）
+    pub(crate) progress: Arc<Mutex<dto::files::FileTransferState>>,
 }
 
 /// 保留天数 → 裁剪下限（纯计算，可测）。`None` = 永久保留。

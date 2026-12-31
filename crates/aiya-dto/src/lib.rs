@@ -33,6 +33,7 @@ use std::collections::VecDeque;
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
 pub mod app;
+pub mod files;
 pub mod history;
 pub mod library;
 pub mod lyrics;
