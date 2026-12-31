@@ -137,20 +137,27 @@ fn resolve_paths(state: &AppState, scope: &Scope) -> Result<Vec<PathBuf>, dto::A
 /// （capabilities 已放行 `dialog:default`），这里只收最终路径——不复制
 /// playlist_import 的 Rust 侧 blocking dialog 范式（那是主线程死锁逼出来的，
 /// 本命令没有这个约束）。
+///
+/// 可选项收 `Json`（仓库参数约定：复合对象不进命令签名，见 client.ts 头注），
+/// 也顺带避开 too_many_arguments：mode / includeLyrics / namePolicy / folder
+/// 本来就是同一组 options。
 #[tauri::command]
 pub(crate) async fn file_transfer_start(
     app: AppHandle,
     state: State<'_, AppState>,
     scope: Json,
     target_dir: String,
-    mode: Option<String>,
-    include_lyrics: Option<bool>,
-    name_policy: Option<String>,
-    folder: Option<String>,
+    options: Option<Json>,
 ) -> Result<dto::files::FileTransferStarted, dto::ApiError> {
-    let engine_mode = parse_mode(mode.as_deref())?;
-    let policy = parse_policy(name_policy.as_deref())?;
-    let include_lyrics = include_lyrics.unwrap_or(true);
+    let options = options.unwrap_or(Value::Null);
+    let get_str = |key: &str| options.get(key).and_then(Value::as_str).map(str::to_string);
+    let engine_mode = parse_mode(get_str("mode").as_deref())?;
+    let policy = parse_policy(get_str("namePolicy").as_deref())?;
+    let include_lyrics = options
+        .get("includeLyrics")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    let folder = get_str("folder");
     if target_dir.trim().is_empty() {
         return Err(dto::ApiError::invalid_arg("target directory is empty"));
     }

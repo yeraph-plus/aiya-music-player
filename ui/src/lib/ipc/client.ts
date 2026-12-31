@@ -279,15 +279,7 @@ export const ipc = {
         namePolicy?: 'skip' | 'rename';
         folder?: string;
       },
-    ) =>
-      call<FileTransferStarted>('file_transfer_start', {
-        scope,
-        targetDir,
-        mode: options?.mode,
-        includeLyrics: options?.includeLyrics,
-        namePolicy: options?.namePolicy,
-        folder: options?.folder,
-      }),
+    ) => call<FileTransferStarted>('file_transfer_start', { scope, targetDir, options }),
     /** 请求取消。任务已结束 / id 不符 = 幂等成功（cancelled:false）。 */
     transferCancel: (jobId: string) =>
       call<FileTransferCancelled>('file_transfer_cancel', { jobId }),
