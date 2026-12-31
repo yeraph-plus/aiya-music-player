@@ -1,8 +1,10 @@
 # 84 · 歌单文件整理（移动/拷贝/导出）调研与实施计划（2026-12-30）
 
-> 类型：调研 + 实施计划　状态：**v3 已审定开工**。后端批次已落地
-> （2026-12-31，引擎 + DTO + 命令壳 + 装配），容器 Linux 实测见提交信息；
-> UI 批次（入口/弹窗/mock/i18n/client.ts）未动工。
+> 类型：调研 + 实施计划　状态：**v3 已审定开工**。后端批次已落地并 CI 全绿
+> （2026-12-31，提交链 ff2e79e→b63457f→f372d32→3cd2cf9，全绿 run
+> 52953513404：单测 + clippy -D warnings + 契约生成物一致 + 文风门禁 +
+> 双 e2e + Linux 跨平台 + cargo-audit）。UI 批次（入口/弹窗/mock/i18n）
+> 未动工。
 > v3 变更（用户拍板）：清洗与入库逻辑对齐——沿用 `playlist_repo::sanitize_name`
 > （trim + 按字符截断 80），磁盘层扩展非法字符 `_` 替换（见 §1-4）。
 > v2 变更（用户拍板）：①拷贝原语改用 **fs-more**（复核 docs.rs 源码后成立，
@@ -180,3 +182,30 @@
    `playlist_repo::sanitize_name`（trim + 截断 80），磁盘层仅追加非法字符/
    尾点/设备名处理（§1-4）。
 3. **移动即时性**：✅ 已拍板——移动完成后直接触发曲库扫描。
+
+## 6 · 后端落地补记（2026-12-31）
+
+四轮提交链与每轮 CI 实报（全部按 annotations 修，无盲改）：
+
+- **ff2e79e**（引擎+DTO+命令壳+装配）：容器 Linux 实测抓出三个真问题——
+  ①`copy_file`/`move_file` Ok 类型不同不能直接 match 合并（E0308）；
+  ②`filetime::set_file_mtime` 已弃用，改 std 1.75+ `fs::set_times`
+  （顺带少一个依赖）；③**失败明细被 `continue` 吞掉的静默 bug**（
+  `transfer_one` 的 Err 从未写入 summary——与本项目"静默失败"黑历史同款，
+  容器测试的价值实证）。clippy 修 3 处 `cloned_ref_to_slice_refs`。
+- **b63457f**：首轮 CI（52950521512）实报 `new_client_covers_every_registered_command`
+  ——**注册命令必须全部有 client.ts typed 入口**，纯后端提交也会被拦；
+  补 files 域三个入口（scope 形状/Busy 语义/移动后触发扫描归属写进注释）。
+- **f372d32**：第二轮两个 job 同挂 `every_ui_command_is_routed_or_desktop_only`
+  （aiya-server 契约）——UI 新调用必须登记 DESKTOP_ONLY（web 无本地文件
+  系统能力）；顺带修 `map().unwrap_or(false)` → `is_some_and`。
+- **3cd2cf9**：第三轮 clippy 实报 `too_many_arguments`（8 参数超阈值 7）——
+  按"复合参数收 Json"的仓库约定把四个可选项收进 `options: Option<Json>`，
+  client.ts 改 options 对象直传。
+- **终态 run 52953513404 全绿**：Windows 主 job（单测/clippy -D warnings/
+  契约生成物一致/注释文风门禁/mock+HTTP 双 e2e）+ Linux 跨平台（含
+  cfg(unix)）+ cargo-audit。
+
+遗留到 UI 批次的接线：歌单右键菜单两项、歌单页"导出歌单"入口、
+FileTaskModal（Dialog+Progress kit）、i18n 两域、mock/backend.ts 的 mock、
+files:progress/done 事件订阅（events.ts）。
