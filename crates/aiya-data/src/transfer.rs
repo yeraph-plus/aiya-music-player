@@ -499,7 +499,12 @@ mod tests {
                         .into_owned()
                 })
                 .collect();
-            assert_eq!(targets, vec!["a.flac", "a (1).flac"]);
+            // rename 保留**源文件**的大小写（"A.flac" → "A (1).flac"，与资源
+            // 管理器一致），所以按归一口径比较，不比字面大小写
+            assert_eq!(
+                targets.iter().map(|t| t.to_lowercase()).collect::<Vec<_>>(),
+                vec!["a.flac", "a (1).flac"]
+            );
         } else {
             assert_eq!(plan.entries.len(), 2);
             assert_eq!(plan.entries[1].audio.target, target.path().join("A.flac"));
