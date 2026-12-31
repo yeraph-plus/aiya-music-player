@@ -25,6 +25,9 @@ import type {
   Diagnostics,
   DroppedItem,
   EqSettings,
+  FileTransferCancelled,
+  FileTransferStarted,
+  FileTransferState,
   HistoryCleared,
   HistoryStats,
   LibraryRoots,
@@ -257,6 +260,39 @@ export const ipc = {
       format?: 'm3u' | 'm3u8',
       style?: 'absolute' | 'relative',
     ) => call<PlaylistExportResult>('playlist_export', { id, path, format, style }),
+  },
+
+  files: {
+    /**
+     * 受理一个文件搬运任务（移动/拷贝，docs/84）。`scope`：整歌单（playlist
+     * id）或一批曲目 id；`folder` 给了就套一级清洗后的歌单名文件夹（导出
+     * 歌单），不给平铺进 targetDir（整理）。目标目录由 UI 先走 dialog JS
+     * API 选好再传。有任务进行中时回 `busy`，UI 据此切占用视图。
+     * 移动完成后 UI 负责触发一次曲库扫描（relocate 对账在扫描里）。
+     */
+    transferStart: (
+      scope: { kind: 'playlist'; id: string } | { kind: 'tracks'; ids: string[] },
+      targetDir: string,
+      options?: {
+        mode?: 'copy' | 'move';
+        includeLyrics?: boolean;
+        namePolicy?: 'skip' | 'rename';
+        folder?: string;
+      },
+    ) =>
+      call<FileTransferStarted>('file_transfer_start', {
+        scope,
+        targetDir,
+        mode: options?.mode,
+        includeLyrics: options?.includeLyrics,
+        namePolicy: options?.namePolicy,
+        folder: options?.folder,
+      }),
+    /** 请求取消。任务已结束 / id 不符 = 幂等成功（cancelled:false）。 */
+    transferCancel: (jobId: string) =>
+      call<FileTransferCancelled>('file_transfer_cancel', { jobId }),
+    /** 进度快照：空闲 = null（开新面板），进行中 = 续显弹窗。 */
+    transferState: () => call<FileTransferState | null>('file_transfer_state'),
   },
 
   player: {
