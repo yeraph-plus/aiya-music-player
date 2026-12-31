@@ -228,3 +228,21 @@ files:progress/done 事件订阅（events.ts）。
   改按归一口径比较后全绿。
 - 真机冒烟清单（docs/84 §4）仍未做：开发机 dev:ui 可验弹窗全生命周期
   （mock 模拟进度帧），真实跨盘移动 relocate、exFAT 落盘、取消中断待真机。
+
+## 8 · 真机验证记录（2027-01-01，本地 MSVC dev）
+
+本机装上 cargo 后按用户指令拉起了真 Tauri 窗口（`npm run dev`，MSVC 工具链
+编译 2m26s，sidecar 握手 1999ms，曲库 21 首扫描正常），并完成了本地引擎
+单测复跑：
+
+- **本地 `cargo test -p aiya-data`：157 + 3 全过 0 挂**（含 transfer 22 项）。
+- **真机拷贝（用户手动，已过）**：歌单页对 21 首真实 mp3 执行拷贝一次，
+  功能正常（弹窗/进度/落盘无异常）。
+- 仍欠的真机冒烟项（docs/84 §4）：移动后 relocate 对账（曲库内移动 → 歌单
+  引用存活）、携带歌词、冲突两策略（skip / (1) 改名）、同名文件夹合并、
+  取消中断、歌单名含非法字符、空歌单、exFAT U 盘、任务占用聚焦弹窗。
+
+本地环境要点（已写入工作区 AGENTS.md）：本地编 Tauri 主程序**必须 MSVC**
+（GNU 工具链 `aiya_lib.dll` 导出符号 18 万+ 撞 GNU ld 65535 ordinal 上限，
+无解）；VS Build Tools 18 + MSVC 14.52 + SDK 10.0.26100 已备齐；`target/`
+（5.5G）留作增量缓存。
