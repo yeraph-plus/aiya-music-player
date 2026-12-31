@@ -285,6 +285,12 @@ export const ipc = {
       call<FileTransferCancelled>('file_transfer_cancel', { jobId }),
     /** 进度快照：空闲 = null（开新面板），进行中 = 续显弹窗。 */
     transferState: () => call<FileTransferState | null>('file_transfer_state'),
+    /**
+     * 打开搬运目标文件夹（完成汇总按钮）。失败不弹错误框：`revealed: false`
+     * + reason 由 UI 自己措辞（与 reveal 同口径）。
+     */
+    transferOpenTarget: (targetDir: string) =>
+      call<RevealResult>('file_transfer_open_target', { targetDir }),
   },
 
   player: {

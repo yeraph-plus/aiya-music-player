@@ -73,7 +73,8 @@ pub struct TransferPlan {
     /// 实际落盘根：平铺整理 = target_dir；导出歌单 = target_dir/<清洗后的歌单名>
     pub root: PathBuf,
     pub entries: Vec<PlannedEntry>,
-    /// 计划期跳过数：源不存在（missing/丢文件）+ policy=Skip 时的同名撞车
+    /// 计划期跳过数：源不存在（missing/丢文件）+ policy=Skip 的同名撞车 +
+    /// 词撞车被 Skip（词不跟，音频照搬）
     pub skipped: usize,
 }
 
@@ -146,7 +147,7 @@ pub fn sanitize_disk_name(raw: &str) -> Result<String, TransferError> {
 
 /// 冲突改名枚举：`name (1).ext` 起递增到首个空位。`taken` 含本轮已计划的
 /// 目标——同批两个同名源，第二个必须拿 (1)，哪怕磁盘上还不存在。
-fn next_free_name(dir: &Path, original: &Path, taken: &HashSet<PathBuf>) -> PathBuf {
+fn next_free_name(dir: &Path, original: &Path, taken: &HashSet<String>) -> PathBuf {
     let stem = original
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
@@ -161,7 +162,7 @@ fn next_free_name(dir: &Path, original: &Path, taken: &HashSet<PathBuf>) -> Path
             None => format!("{stem} ({k})"),
         };
         let p = dir.join(candidate);
-        if !p.exists() && !taken.contains(&p) {
+        if !p.exists() && !taken.contains(&taken_key(&p)) {
             return p;
         }
         k = k.checked_add(1).expect("more than 2^32 name collisions");
@@ -173,15 +174,28 @@ fn resolve_target(
     root: &Path,
     name: &Path,
     policy: NamePolicy,
-    taken: &HashSet<PathBuf>,
+    taken: &HashSet<String>,
 ) -> Option<PathBuf> {
     let candidate = root.join(name);
-    if !candidate.exists() && !taken.contains(&candidate) {
+    if !candidate.exists() && !taken.contains(&taken_key(&candidate)) {
         return Some(candidate);
     }
     match policy {
         NamePolicy::Skip => None,
         NamePolicy::Rename => Some(next_free_name(root, name, taken)),
+    }
+}
+
+/// taken 集合的键：Windows 文件系统大小写不敏感，同批 `a.flac` / `A.flac`
+/// 是同名撞车——计划期必须按同一口径归一，否则会计划出磁盘眼里的同义异名
+/// 目标，执行期撞 fs-more 的 Abort 保险丝进 failed。unix 区分大小写，键保持
+/// 原样。用 String 而不是 PathBuf：HashSet<PathBuf> 的哈希比较是字节级的。
+fn taken_key(p: &Path) -> String {
+    let s = p.to_string_lossy();
+    if cfg!(windows) {
+        s.to_lowercase()
+    } else {
+        s.into_owned()
     }
 }
 
@@ -203,7 +217,7 @@ pub fn build_plan(
     std::fs::create_dir_all(&root)
         .map_err(|e| TransferError::Target(format!("{}: {e}", root.display())))?;
 
-    let mut taken: HashSet<PathBuf> = HashSet::new();
+    let mut taken: HashSet<String> = HashSet::new();
     let mut entries = Vec::new();
     let mut skipped = 0usize;
 
@@ -221,7 +235,7 @@ pub fn build_plan(
             skipped += 1;
             continue;
         };
-        taken.insert(target.clone());
+        taken.insert(taken_key(&target));
 
         // 歌词：源侧同目录同名 .lrc（与 aiya-data::lyrics 同一策略）；
         // 目标名随音频目标名走（音频改名则词同步改名），冲突同策略独立裁决
@@ -232,13 +246,18 @@ pub fn build_plan(
                 let lrc_target = resolve_target(&root, Path::new(&lrc_name), policy, &taken);
                 match lrc_target {
                     Some(t) => {
-                        taken.insert(t.clone());
+                        taken.insert(taken_key(&t));
                         Some(PlannedFile {
                             source: lrc_source,
                             target: t,
                         })
                     }
-                    None => None, // 词撞车被 Skip：音频照搬，词不分离地放弃
+                    // 词撞车被 Skip：音频照搬，词不跟——计入 skipped，receipt
+                    // 能体现出"词没跟上"（不能静默放弃，docs/84 审查发现 ⑤）
+                    None => {
+                        skipped += 1;
+                        None
+                    }
                 }
             } else {
                 None
@@ -430,6 +449,61 @@ mod tests {
             sanitize_disk_name(""),
             Err(TransferError::EmptyName)
         ));
+    }
+
+    #[test]
+    fn sanitize_order_is_truncate_then_replace_then_strip() {
+        // 组合顺序钉死（docs/84 §1-4 + 审查发现 ⑥）：先入库层截 80，再磁盘层
+        // 替换，最后剥尾点尾空格——第 80 个字符恰为非法字符时，
+        // "截断 → 替换 → 剥离" 各走一步，结果是 79 个"曲"+ 一个 '_'，不被剥掉
+        let illegal_tail = format!("{}{}", "曲".repeat(79), "/");
+        assert_eq!(
+            sanitize_disk_name(&illegal_tail).unwrap(),
+            format!("{}_", "曲".repeat(79))
+        );
+        // 尾字符是点则被剥：79 个"曲"+ '.' → 79 个"曲"
+        let dot_tail = format!("{}.", "曲".repeat(79));
+        assert_eq!(sanitize_disk_name(&dot_tail).unwrap(), "曲".repeat(79));
+    }
+
+    #[test]
+    fn plan_taken_is_case_insensitive_on_windows() {
+        // 同批 a.flac / A.flac 在 Windows 磁盘上是同义异名：计划期必须按同一
+        // 口径裁决，不能计划出两个落到同一目标的名字（审查发现 ④）。
+        // unix 上此用例预期两行都进计划（磁盘真区分大小写）。
+        let target = tempdir().unwrap();
+        let s1 = tempdir().unwrap();
+        let s2 = tempdir().unwrap();
+        let a = touch(s1.path(), "a.flac", b"x");
+        let a_upper = touch(s2.path(), "A.flac", b"y");
+        let plan = build_plan(
+            TransferMode::Copy,
+            NamePolicy::Rename,
+            &[a, a_upper],
+            target.path(),
+            false,
+            None,
+        )
+        .unwrap();
+        if cfg!(windows) {
+            // 第二个被 rename 到 "a (1).flac"——与资源管理器行为一致
+            let targets: Vec<_> = plan
+                .entries
+                .iter()
+                .map(|e| {
+                    e.audio
+                        .target
+                        .file_name()
+                        .unwrap()
+                        .to_string_lossy()
+                        .into_owned()
+                })
+                .collect();
+            assert_eq!(targets, vec!["a.flac", "a (1).flac"]);
+        } else {
+            assert_eq!(plan.entries.len(), 2);
+            assert_eq!(plan.entries[1].audio.target, target.path().join("A.flac"));
+        }
     }
 
     /* build_plan：落点 / 冲突 / 歌词配对 */

@@ -164,32 +164,15 @@ pub(crate) async fn file_transfer_start(
     let scope = parse_scope(&scope)?;
 
     let paths = resolve_paths(&state, &scope)?;
-    let plan = engine::build_plan(
-        engine_mode,
-        policy,
-        &paths,
-        Path::new(&target_dir),
-        include_lyrics,
-        folder.as_deref(),
-    )
-    .map_err(|e| match e {
-        engine::TransferError::EmptyName => {
-            dto::ApiError::invalid_arg("playlist name is empty after sanitizing")
-        }
-        engine::TransferError::Target(m) => dto::ApiError::new(dto::ApiErrorCode::Io, m),
-    })?;
-    if plan.entries.is_empty() {
-        return Err(dto::ApiError::invalid_arg(
-            "nothing to transfer: all sources missing or conflicting",
-        ));
-    }
 
     // 全局单任务闸：check + insert 必须同一持锁段（分两段的话，并发 start
-    // 会互相顶掉对方的牌，出现两个执行线程、一个槽）。占用失败回 Busy，
-    // 前端据此把弹窗切"占用视图"。
+    // 会互相顶掉对方的牌，出现两个执行线程、一个槽）。计划构建也放在持锁段
+    // 里：build_plan 有落盘副作用（create_dir_all），放在闸外的话，并发第二
+    // 个 start 回了 Busy 却已经在目标盘建出空文件夹（审查发现 ③）。持锁期间
+    // 只有纯内存 + 快速 fs 存在性检查，cancel/state 不会被挡出可感知延迟。
+    // 占用失败回 Busy，前端据此把弹窗切"占用视图"。
     let job_slot = Arc::clone(&state.file_job);
-    let folder_out = folder;
-    let (job_id, cancel, progress, planned) = {
+    let (job_id, cancel, progress, planned, folder_out, plan) = {
         let mut slot = lock(&job_slot);
         if slot.is_some() {
             return Err(dto::ApiError::new(
@@ -197,6 +180,32 @@ pub(crate) async fn file_transfer_start(
                 "another file transfer is already running",
             ));
         }
+        let plan = engine::build_plan(
+            engine_mode,
+            policy,
+            &paths,
+            Path::new(&target_dir),
+            include_lyrics,
+            folder.as_deref(),
+        )
+        .map_err(|e| match e {
+            engine::TransferError::EmptyName => {
+                dto::ApiError::invalid_arg("playlist name is empty after sanitizing")
+            }
+            engine::TransferError::Target(m) => dto::ApiError::new(dto::ApiErrorCode::Io, m),
+        })?;
+        if plan.entries.is_empty() {
+            return Err(dto::ApiError::invalid_arg(
+                "nothing to transfer: all sources missing or conflicting",
+            ));
+        }
+        // 回传给 UI 的是**清洗后**的一级文件夹名（取自 plan.root，与实际落盘
+        // 一致；DTO 注释承诺的就是它——原始入参可能含非法字符）
+        let folder_out = folder.as_ref().and_then(|_| {
+            plan.root
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+        });
         let job_id = aiya_data::ids::job_id();
         let cancel = Arc::new(AtomicBool::new(false));
         let progress = Arc::new(Mutex::new(dto::files::FileTransferState {
@@ -210,7 +219,14 @@ pub(crate) async fn file_transfer_start(
             cancel: Arc::clone(&cancel),
             progress: Arc::clone(&progress),
         });
-        (job_id, cancel, progress, plan.entries.len() as i64)
+        (
+            job_id,
+            cancel,
+            progress,
+            plan.entries.len() as i64,
+            folder_out,
+            plan,
+        )
     };
 
     let app2 = app.clone();
@@ -296,4 +312,29 @@ pub(crate) async fn file_transfer_state(
 ) -> Result<Option<dto::files::FileTransferState>, dto::ApiError> {
     let slot = lock(&state.file_job);
     Ok(slot.as_ref().map(|j| lock(&j.progress).clone()))
+}
+
+/// 打开搬运目标文件夹（完成汇总的"打开目标文件夹"，docs/84 §2-3）。
+/// 不走错误通道：打开失败不该弹错误框，`revealed: false` + reason 话说明白
+/// 即可（与 library_reveal_track 同口径）。target_dir 来自 files:done 的
+/// receipt，但命令侧不信任它——落盘校验目录存在后才拉 explorer。
+#[tauri::command]
+pub(crate) async fn file_transfer_open_target(
+    target_dir: String,
+) -> Result<dto::library::RevealResult, dto::ApiError> {
+    let dir = PathBuf::from(&target_dir);
+    if !dir.is_dir() {
+        return Err(dto::ApiError::invalid_arg(
+            "target directory does not exist",
+        ));
+    }
+    let revealed = crate::proc::open_in_explorer(&dir);
+    Ok(dto::library::RevealResult {
+        revealed,
+        reason: if revealed {
+            None
+        } else {
+            Some("failed to launch explorer".into())
+        },
+    })
 }

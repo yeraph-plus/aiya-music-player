@@ -58,3 +58,18 @@ pub fn reveal_in_explorer(path: &Path) -> bool {
     }
     cmd.spawn().is_ok()
 }
+
+/// 打开一个**目录**（文件搬运完成汇总的"打开目标文件夹"，docs/84 §2-3）。
+/// 与 [`reveal_in_explorer`] 的差异：目录不需要 /select，直接 `explorer <dir>`
+/// 就落在目录里；非 Windows 走 xdg-open 兜底（只为平台编译与本地调试，
+/// 本项目只发 Windows 包）。
+pub fn open_in_explorer(path: &Path) -> bool {
+    #[cfg(windows)]
+    {
+        Command::new("explorer").arg(path).spawn().is_ok()
+    }
+    #[cfg(not(windows))]
+    {
+        Command::new("xdg-open").arg(path).spawn().is_ok()
+    }
+}

@@ -93,6 +93,7 @@ const DESKTOP_ONLY: &[&str] = &[
     "file_transfer_start",
     "file_transfer_cancel",
     "file_transfer_state",
+    "file_transfer_open_target",
 ];
 
 #[test]
