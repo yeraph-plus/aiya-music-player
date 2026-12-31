@@ -275,7 +275,7 @@ pub(crate) async fn file_transfer_cancel(
     job_id: String,
 ) -> Result<dto::files::FileTransferCancelled, dto::ApiError> {
     let slot = lock(&state.file_job);
-    let cancelled = slot.as_ref().map(|j| j.id == job_id).unwrap_or(false);
+    let cancelled = slot.as_ref().is_some_and(|j| j.id == job_id);
     if let Some(job) = slot.as_ref().filter(|j| j.id == job_id) {
         job.cancel.store(true, Ordering::Relaxed);
     }

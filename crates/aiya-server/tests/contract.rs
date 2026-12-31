@@ -89,6 +89,10 @@ const DESKTOP_ONLY: &[&str] = &[
     // 上传/下载 API 承接，随 W4+ 批次评估
     "playlist_export",
     "playlist_import",
+    // 文件搬运（移动/拷贝，docs/84）：纯本地文件系统操作，web 形态无此能力
+    "file_transfer_start",
+    "file_transfer_cancel",
+    "file_transfer_state",
 ];
 
 #[test]
