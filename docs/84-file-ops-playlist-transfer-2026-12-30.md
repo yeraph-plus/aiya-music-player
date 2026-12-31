@@ -209,3 +209,22 @@
 遗留到 UI 批次的接线：歌单右键菜单两项、歌单页"导出歌单"入口、
 FileTaskModal（Dialog+Progress kit）、i18n 两域、mock/backend.ts 的 mock、
 files:progress/done 事件订阅（events.ts）。
+
+## 7 · UI 批落地补记（2026-12-31，提交 e9303bc→151d541→6e37f6b，全绿 run 52973516607）
+
+- **审查批次**（子代理复审后端批）：6 项发现全部修复（folder 回传清洗值 /
+  退出语义注释 / build_plan 挪进持锁段 / **taken 集合 Windows 大小写归一**
+  ——同批 a.flac 与 A.flac 是同名撞车，原实现会计划出同义异名目标 /
+  lrc Skip 计入 skipped / 组合顺序用例）；另补 `file_transfer_open_target`
+  （打开目标文件夹，复用 RevealResult 形状免 TS 重生成）。
+- **UI 批**：`stores/fileTask.svelte.ts`（单任务 UI 镜像：pickFolder → 受理
+  → 终态；Busy 走占用吐司；`files:done` 且 mode=move **自动触发曲库扫描**
+  relocate 对账）；`FileTaskModal` 全局弹窗挂 App 层（running 态
+  `dismissible={false}` 进度 + 取消；receipt 态汇总 + 失败明细 + 打开目标
+  文件夹）；入口：歌单右键「拷贝/移动文件到…」+ 歌单页「导出歌单」
+  （wrapFolder）；mock 三 case（模拟进度帧/取消）。
+- **第四轮 CI 实报**（52967546168）：大小写归一用例的 Windows 断言写死小写
+  ——**rename 保留源文件大小写**（A.flac → A (1).flac，与资源管理器一致），
+  改按归一口径比较后全绿。
+- 真机冒烟清单（docs/84 §4）仍未做：开发机 dev:ui 可验弹窗全生命周期
+  （mock 模拟进度帧），真实跨盘移动 relocate、exFAT 落盘、取消中断待真机。
