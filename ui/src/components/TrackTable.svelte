@@ -114,18 +114,24 @@
       class="row"
       class:active={currentId === track.id}
       class:unsupported={!browserCanPlay(track.container)}
-      title={browserCanPlay(track.container) ? undefined : t('tracks.codecUnsupported')}
+      class:missing={track.availability === 'missing'}
+      title={track.availability === 'missing'
+        ? t('tracks.fileMissing')
+        : browserCanPlay(track.container) ? undefined : t('tracks.codecUnsupported')}
       role="row"
       tabindex="0"
       style:grid-template-columns={gridStyle}
       ondblclick={(event) => {
         if ((event.target as HTMLElement | null)?.closest('button')) return;
+        // 缺失行禁播：文件不在磁盘上，点了也是装载失败（引擎会跳过，行级直接防）
+        if (track.availability === 'missing') return;
         onplay(index);
       }}
       onkeydown={(event) => {
         if ((event.target as HTMLElement | null)?.closest('button')) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
+          if (track.availability === 'missing') return;
           onplay(index);
         }
       }}
@@ -156,6 +162,7 @@
               class="play-btn"
               tabindex="-1"
               aria-label={t('tracks.playTrack', { title: track.title })}
+              disabled={track.availability === 'missing'}
               onclick={() => onplay(index)}
             >
               <Play size={13} />

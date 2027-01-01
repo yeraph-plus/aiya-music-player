@@ -247,6 +247,18 @@
   opacity: 0.45;
 }
 
+/* 文件缺失（扫描器对账 availability='missing'）：半透明 + **播放动作禁令**
+   ——与 unsupported（提示可试）不同，文件真不在磁盘上，双击/播放键/菜单
+   播放类动作全部拦下；右键菜单与选中保留（移出曲库/删除文件等管理动作
+   还得从这里做）。引擎侧播放到坏文件自动跳下一曲兜底（actor Failed 归约） */
+.row.missing .cell {
+  opacity: 0.45;
+}
+
+.row.missing {
+  cursor: not-allowed;
+}
+
 .shimmer {
   display: block;
   height: 12px;

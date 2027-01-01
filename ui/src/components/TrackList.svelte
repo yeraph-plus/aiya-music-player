@@ -310,7 +310,10 @@ import CheckCell from './ui/CheckCell.svelte';
             class:selected={selection.has(row.index)}
             class:focus={row.index === selectedIndex}
             class:unsupported={!browserCanPlay(row.track.container)}
-            title={browserCanPlay(row.track.container) ? undefined : t('tracks.codecUnsupported')}
+            class:missing={row.track.availability === 'missing'}
+            title={row.track.availability === 'missing'
+              ? t('tracks.fileMissing')
+              : browserCanPlay(row.track.container) ? undefined : t('tracks.codecUnsupported')}
             style={`height:${rowHeight}px`}
             role="row"
             tabindex={row.index === focusAnchor ? 0 : -1}
@@ -327,6 +330,8 @@ import CheckCell from './ui/CheckCell.svelte';
             ondblclick={(event) => {
               // 双击 = 播放。前面的两次单击各自选中过一次（幂等），无害。
               if (isRowInternalTarget(event.target)) return;
+              // 缺失行禁播：文件不在磁盘上，点了也是装载失败（引擎会跳过，行级直接防）
+              if (row.track?.availability === 'missing') return;
               onplay(row.index);
             }}
             onkeydown={(event) => {
@@ -334,6 +339,7 @@ import CheckCell from './ui/CheckCell.svelte';
               if ((event.target as HTMLElement | null)?.closest('button')) return;
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
+                if (row.track?.availability === 'missing') return;
                 onplay(row.index);
               }
             }}
@@ -374,6 +380,7 @@ import CheckCell from './ui/CheckCell.svelte';
                 class="play-btn"
                 tabindex="-1"
                 aria-label={t('tracks.playTrack', { title: row.track.title })}
+                disabled={row.track.availability === 'missing'}
                 onclick={() => onplay(row.index)}
               >
                 <Play size={13} />

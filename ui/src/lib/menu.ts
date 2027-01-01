@@ -56,17 +56,21 @@ export function trackMenuItems(
   self: 'album' | 'artist' | null = null,
 ): MenuItem[] {
   const inPlaylist = view.kind === 'playlist';
+  // 缺失行（availability='missing'）：播放类动作禁用（文件不在磁盘上，
+  // 点了必装载失败），管理/浏览动作保留——移出曲库、删除文件、查看专辑
+  // 得从这里做
+  const missing = track?.availability === 'missing';
   const items: MenuItem[] = [];
   // 上半：播放器内操作（动索引/队列/歌单，不碰磁盘文件）。
   // 「移除」只删索引不删文件，归这半，danger 收尾。
   if (!multi) {
     items.push(
-      { label: t('lib.menu.play'), action: actions.play, disabled: !track },
-      { label: t('lib.menu.playNext'), action: actions.insertNext, disabled: !track },
+      { label: t('lib.menu.play'), action: actions.play, disabled: !track || missing },
+      { label: t('lib.menu.playNext'), action: actions.insertNext, disabled: !track || missing },
     );
   }
   items.push(
-    { label: t('lib.menu.enqueue'), action: actions.enqueue, disabled: !track },
+    { label: t('lib.menu.enqueue'), action: actions.enqueue, disabled: !track || missing },
     { label: t('lib.menu.addToPlaylist'), action: actions.addToPlaylist, disabled: !track },
   );
   if (!multi) {

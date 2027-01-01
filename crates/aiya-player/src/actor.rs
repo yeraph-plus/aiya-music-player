@@ -10,8 +10,8 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::state::{
-    AudioError, AudioSource, PlayHistory, PlaybackStatus, PlayerCommand, PlayerState, QueueOp,
-    QueueSnapshot, RepeatMode, TrackRef,
+    AudioError, AudioErrorCode, AudioSource, PlayHistory, PlaybackStatus, PlayerCommand,
+    PlayerState, QueueOp, QueueSnapshot, RepeatMode, TrackRef,
 };
 
 pub struct PlayerActor {
@@ -55,6 +55,10 @@ pub struct PlayerActor {
     /// 宿主里：音量是 Actor 的状态，gain_db 也在 Actor 手里（current），
     /// 分两处算会重复且容易不同步（旧 UI 的 setNormalization 已废弃为 no-op）。
     normalize: bool,
+    /// 连续装载失败计数（失败自动跳过的防死循环闸）。Failed 里递增，
+    /// Loaded（token 匹配）清零——正常切歌不积累，只有"整个队列都是坏
+    /// 文件"才会让它涨过队列长度。超过即停机报错，不再无限空转。
+    consecutive_failures: u32,
 }
 
 impl Default for PlayerActor {
@@ -89,6 +93,7 @@ impl PlayerActor {
             last_reported_ms: 0,
             source: AudioSource::File,
             normalize: false,
+            consecutive_failures: 0,
         }
     }
 
@@ -656,6 +661,9 @@ impl PlayerActor {
 
             PlayerCommand::Loaded { token, duration_ms } => {
                 if token == self.token {
+                    // 装载成功 = 上一首的失败已翻篇：防环计数清零、错误复位
+                    self.consecutive_failures = 0;
+                    self.error = None;
                     // 0 = 直播流没有总时长：对 UI 呈现 None
                     // 而不是 Some(0)——进度条按 source=stream 显示"直播中"
                     self.duration_ms = if duration_ms == 0 {
@@ -705,8 +713,40 @@ impl PlayerActor {
             }
 
             PlayerCommand::Failed { error } => {
-                self.error = Some(error);
-                self.status = PlaybackStatus::Error;
+                // 曲目自身问题（文件缺失 / IO / 解码 / 编码不支持）+ 仍有播放
+                // 意图 → **自动跳下一曲**（主流播放器行为：foobar/VLC 都跳坏
+                // 文件继续放）。设备级问题（DeviceLost/UnsupportedFormat/
+                // Unknown）跳过没意义——重试还是同一台设备——维持停机报错。
+                let skippable = matches!(
+                    error.code,
+                    AudioErrorCode::FileMissing
+                        | AudioErrorCode::Io
+                        | AudioErrorCode::Decode
+                        | AudioErrorCode::CodecUnsupported
+                );
+                if skippable && self.wants_playback() {
+                    self.error = Some(error);
+                    self.consecutive_failures += 1;
+                    if self.consecutive_failures > self.queue.len().max(1) as u32 {
+                        // 整队坏文件防死循环：repeat-all 下 advance 会无限绕，
+                        // 连续失败超过队列长度 → 停机（错误已在 error，UI 呈现）
+                        self.status = PlaybackStatus::Error;
+                        self.pending_stop = true;
+                    } else if self.advance() {
+                        self.instruct_load(true, 0);
+                    } else {
+                        // 队尾且 repeat=off：真的停住（引擎必须收到 Stop），
+                        // 错误留给 UI 呈现
+                        self.go_idle();
+                        self.position_ms = 0;
+                        self.last_reported_ms = 0;
+                        self.pending_stop = true;
+                        self.status = PlaybackStatus::Error;
+                    }
+                } else {
+                    self.error = Some(error);
+                    self.status = PlaybackStatus::Error;
+                }
             }
         }
     }
@@ -2001,5 +2041,73 @@ mod tests {
             muted: true,
         });
         assert_eq!(p.engine_volume(), 0.0, "静音恒为 0");
+    }
+
+    /// 曲目自身问题（fileMissing）+ 播放意图 → 自动跳下一曲，不停机。
+    #[test]
+    fn skippable_failure_advances_to_next() {
+        let mut p = PlayerActor::new();
+        p.reduce(PlayerCommand::Queue(QueueOp::ReplaceAll {
+            tracks: vec![track("a"), track("b")],
+            start: 0,
+        }));
+        p.take_pending_load().expect("首曲装载");
+        // 首曲装载失败 → 跳第二曲
+        p.reduce(PlayerCommand::Failed {
+            error: AudioError {
+                code: AudioErrorCode::FileMissing,
+                message: "gone".into(),
+            },
+        });
+        let load = p.take_pending_load().expect("应自动装载下一曲");
+        assert_eq!(load.1, "D:/m/b.flac", "跳过坏文件装载第二曲");
+        assert_ne!(p.state().status, PlaybackStatus::Error, "跳过不是停机");
+    }
+
+    /// 整队坏文件：连续失败超过队列长度 → 停机，不无限空转。
+    #[test]
+    fn all_bad_queue_stops_after_full_lap() {
+        let mut p = PlayerActor::new();
+        p.reduce(PlayerCommand::Queue(QueueOp::ReplaceAll {
+            tracks: vec![track("a"), track("b")],
+            start: 0,
+        }));
+        p.take_pending_load().expect("首曲装载");
+        // repeat=off 下 2 首队列：失败→跳 b→失败→队尾停机；第 4 次失败
+        // （已停机、无播放意图）只能落 error 态，不再触发任何装载
+        for _ in 0..4 {
+            p.reduce(PlayerCommand::Failed {
+                error: AudioError {
+                    code: AudioErrorCode::Decode,
+                    message: "bad".into(),
+                },
+            });
+            p.take_pending_load();
+        }
+        assert_eq!(
+            p.state().status,
+            PlaybackStatus::Error,
+            "整队坏文件最终停机"
+        );
+        assert!(p.take_pending_load().is_none(), "停机后不再有装载意图");
+    }
+
+    /// 设备级错误（deviceLost）永不自动跳——重试还是同一台设备。
+    #[test]
+    fn device_failure_stops_without_skip() {
+        let mut p = PlayerActor::new();
+        p.reduce(PlayerCommand::Queue(QueueOp::ReplaceAll {
+            tracks: vec![track("a"), track("b")],
+            start: 0,
+        }));
+        p.take_pending_load().expect("首曲装载");
+        p.reduce(PlayerCommand::Failed {
+            error: AudioError {
+                code: AudioErrorCode::DeviceLost,
+                message: " unplugged".into(),
+            },
+        });
+        assert_eq!(p.state().status, PlaybackStatus::Error);
+        assert!(p.take_pending_load().is_none(), "设备错误不触发跳过装载");
     }
 }

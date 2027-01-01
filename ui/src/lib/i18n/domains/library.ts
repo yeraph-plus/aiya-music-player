@@ -175,6 +175,7 @@ export const libraryZh = {
   'tracks.colTitle': '标题',
   // Web 宿主列表灰标（browser-codecs 探测解不了的容器）
   'tracks.codecUnsupported': '当前浏览器不支持解码此格式',
+  'tracks.fileMissing': '文件缺失，无法播放',
   'tracks.colArtist': '歌手',
   'tracks.colAlbum': '专辑',
   'tracks.colPlays': '次数',
@@ -411,6 +412,7 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
 
   'tracks.colTitle': 'Title',
   'tracks.codecUnsupported': 'The current browser cannot decode this format',
+  'tracks.fileMissing': 'File missing — cannot play',
   'tracks.colArtist': 'Artist',
   'tracks.colAlbum': 'Album',
   'tracks.colPlays': 'Plays',
