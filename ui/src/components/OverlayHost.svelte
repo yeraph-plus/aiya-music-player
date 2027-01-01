@@ -94,7 +94,13 @@
           nav.go({ kind: 'album', id });
         },
         reveal: () => void revealTrack(menu.track?.id),
-        // 文件级动作（docs/85）：作用于选择集，与歌单入口共用任务弹窗
+        // 文件级动作（docs/84/85）：作用于选择集，与歌单入口共用目标目录弹窗
+        copyFilesTo: () => {
+          void (async () => {
+            const ids = await list.selectionIds();
+            await fileTask.startForTracks(ids, 'copy');
+          })();
+        },
         moveFilesTo: () => {
           void (async () => {
             const ids = await list.selectionIds();

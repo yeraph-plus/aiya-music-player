@@ -32,6 +32,8 @@ export interface TrackMenuActions {
   reveal(): void;
   /** 播放列表视图下是"从列表移除"，曲库视图下是"从曲库移除" */
   remove(): void;
+  /** 把选择集的源文件拷贝到所选目录（docs/84 tracks 通道，copy 模式） */
+  copyFilesTo(): void;
   /** 把选择集的源文件移动到所选目录（docs/85，走搬运任务弹窗） */
   moveFilesTo(): void;
   /** 把选择集的源文件移入回收站（docs/85，先过确认弹窗） */
@@ -82,13 +84,14 @@ export function trackMenuItems(
   });
   // 分组分隔线：上半播放器内操作，下半文件操作（真机反馈的分组惯例）
   items.push({ label: '', action: () => {}, separator: true });
-  // 下半：文件操作（动磁盘文件）。顺序由轻到重：显示 → 移动 → 删除，
-  // 「删除文件」进回收站仍是最重的一级，danger 醒目 + 位置惯例（最重
-  // 的动作在最下面）。
+  // 下半：文件操作（动磁盘文件）。顺序由轻到重：显示 → 拷贝 → 移动 →
+  // 删除——拷贝不动原文件比移动轻，「删除文件」进回收站最重，danger
+  // 醒目 + 位置惯例（最重的动作在最下面）。
   if (!multi) {
     items.push({ label: t('lib.menu.reveal'), action: actions.reveal, disabled: !track });
   }
   items.push(
+    { label: t('lib.menu.copyFilesTo'), action: actions.copyFilesTo, disabled: !track },
     { label: t('lib.menu.moveFilesTo'), action: actions.moveFilesTo, disabled: !track },
     { label: t('lib.menu.deleteFiles'), action: actions.deleteFiles, disabled: !track, danger: true },
   );
