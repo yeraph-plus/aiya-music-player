@@ -957,9 +957,10 @@
     text-align: center;
   }
 
-  /* 删除确认弹窗的曲目清单：超高滚动，单行截断，无描线（真机反馈） */
+  /* 删除确认弹窗的曲目清单：超高滚动，单行截断，无描线（真机反馈）。
+     外围间距归 .k-dlg-body（AlertDialog 对齐 Dialog 后统一提供） */
   .delete-files-list {
-    margin: 0 0 4px;
+    margin: 0;
     padding: 0;
     max-height: 180px;
     overflow-y: auto;
@@ -979,7 +980,6 @@
     display: flex;
     gap: var(--space-2);
     align-items: flex-end;
-    margin-bottom: var(--space-2);
   }
 
   .target-row > :global(:first-child) {
