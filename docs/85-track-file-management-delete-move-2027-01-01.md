@@ -53,3 +53,16 @@ mode)` 编排（pickFolder → 受理 → 弹窗），与歌单入口同一条�
 本地 MSVC（本批起本地可编译，工作区 AGENTS.md 已改版）：cargo test -p
 aiya-data + src-tauri cargo check + svelte-check + 四门禁；推送后 CI。
 trash 的真删行为不适合自动化单测（真动回收站），靠真机手测。
+
+### 2-1 CI 记录
+
+- cdf3609（run 53173128036）：主 job 全绿，仅 cargo-audit 挂——trash 把
+  Linux 目标的 zbus 拉到 5.19.2（RUSTSEC-2026-0752 D-Bus 死锁通告）。
+  Windows 构建不受影响（zbus 是 trash 的 FreeDesktop 侧依赖）。
+- 8ba7e1d（run 53176212209）：`cargo update -p zbus --precise 5.19.3`
+  （patched 版）后全绿，含 cargo-audit。
+
+### 2-2 真机验证
+
+dev 起窗供用户目验曲目右键菜单两项（移动文件到… / 删除文件（移入回收站）），
+用户确认后回填此处。
