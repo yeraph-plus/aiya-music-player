@@ -338,3 +338,92 @@ pub(crate) async fn file_transfer_open_target(
         },
     })
 }
+
+/// 回收站删除（docs/85）：曲目菜单「删除文件」。同步短任务——回收站删除
+/// 是同卷 rename 级操作（几百首也在秒级），不进搬运任务槽、无进度事件；
+/// 与搬运互不干扰（搬运弹窗进行中也可以删）。
+///
+/// 语义（用户拍板 docs/85 §0）：仅回收站（`trash` crate，Windows 走
+/// IFileOperation，资源管理器 Delete 键同款）；删除成功的文件**同时移出
+/// 曲库**（删 tracks 行，playlist_items/history 外键级联 + 队列摘除，镜像
+/// `library_remove_tracks`）；删除失败的文件保留库行、进失败明细——最常见
+/// 失败是正在播放：audio host 的 `std::fs::File::open` share mode 不含
+/// FILE_SHARE_DELETE，文件被锁（os error 32），如实报出，不静默。
+#[tauri::command]
+pub(crate) async fn file_delete_tracks(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    track_ids: Vec<String>,
+) -> Result<dto::files::FileDeleteDone, dto::ApiError> {
+    if track_ids.is_empty() {
+        return Err(dto::ApiError::invalid_arg("no track ids given"));
+    }
+    // id -> path（只取仍存在的行；已不在库里的 id 幂等跳过，不算失败）
+    let pairs: Vec<(String, PathBuf)> = state
+        .db()
+        .send(move |conn| {
+            Ok(track_ids
+                .iter()
+                .filter_map(|id| {
+                    conn.query_row(
+                        "SELECT path FROM tracks WHERE id = ?1",
+                        [id.as_str()],
+                        |r| r.get::<_, String>(0),
+                    )
+                    .ok()
+                    .map(|p| (id.clone(), PathBuf::from(p)))
+                })
+                .collect())
+        })
+        .map_err(dto::ApiError::from)?;
+
+    // 逐文件进回收站（不用 `delete_all`：一批里一个失败不该拖累其余）。
+    // COM 调用不该堵命令线程，spawn_blocking 与搬运执行同款。
+    let (moved_ids, failures) = tauri::async_runtime::spawn_blocking(move || {
+        let mut ok = Vec::new();
+        let mut failed = Vec::new();
+        for (id, path) in pairs {
+            match trash::delete(&path) {
+                Ok(()) => ok.push(id),
+                Err(e) => failed.push(dto::files::FileDeleteFailure {
+                    path: path.display().to_string(),
+                    message: e.to_string(),
+                }),
+            }
+        }
+        (ok, failed)
+    })
+    .await
+    .map_err(|e| dto::ApiError::internal(format!("delete task join failed: {e}")))?;
+
+    // 删行（拍板：删除成功 = 同时移出曲库）。一个事务保证原子——文件已进
+    // 回收站，行必须删干净；万一事务失败，行还在但文件已 missing，扫描后
+    // 标灰，不会出现"文件没了库里还当它能播"的中间态。
+    let moved_n = moved_ids.len() as i64;
+    let removed = if moved_ids.is_empty() {
+        0
+    } else {
+        let ids_for_db = moved_ids.clone();
+        let removed: usize = state
+            .db()
+            .send(move |conn| {
+                let tx = conn.transaction()?;
+                let mut n = 0usize;
+                for id in &ids_for_db {
+                    n += tx.execute("DELETE FROM tracks WHERE id = ?1", [id.as_str()])?;
+                }
+                tx.commit()?;
+                Ok(n)
+            })
+            .map_err(dto::ApiError::from)?;
+        // 队列里还拿着这些 id 会外键违规，删完同步摘除（与 remove_tracks 同款）
+        crate::commands::player::prune_queue_for_deleted(&state, &app, &moved_ids);
+        removed as i64
+    };
+
+    Ok(dto::files::FileDeleteDone {
+        deleted: moved_n,
+        removed,
+        failures,
+    })
+}

@@ -16,6 +16,8 @@ export * from './Diagnostics';
 export * from './DroppedItem';
 export * from './DroppedKind';
 export * from './EqSettings';
+export * from './FileDeleteDone';
+export * from './FileDeleteFailure';
 export * from './FileTransferCancelled';
 export * from './FileTransferDone';
 export * from './FileTransferFailure';

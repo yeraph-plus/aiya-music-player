@@ -25,6 +25,7 @@ import type {
   Diagnostics,
   DroppedItem,
   EqSettings,
+  FileDeleteDone,
   FileTransferCancelled,
   FileTransferStarted,
   FileTransferState,
@@ -291,6 +292,13 @@ export const ipc = {
      */
     transferOpenTarget: (targetDir: string) =>
       call<RevealResult>('file_transfer_open_target', { targetDir }),
+    /**
+     * 回收站删除曲目源文件（docs/85）。同步命令：成功集已由后端随删移出
+     * 曲库；删除失败的（最常见：正在播放被占用锁，os error 32）保留库行、
+     * 进 failures 明细，UI 弹窗如实展示。
+     */
+    deleteTracks: (trackIds: string[]) =>
+      call<FileDeleteDone>('file_delete_tracks', { trackIds }),
   },
 
   player: {

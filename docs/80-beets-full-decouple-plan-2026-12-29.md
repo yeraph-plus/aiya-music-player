@@ -106,7 +106,7 @@ bins 外置二进制链、install/uninstall 四道闸、build_bundle 套件包�
 
 ## 5. 批次拆分
 
-执行约束（工作区 AGENTS.md，2026-12-29）：本地仅 `npm run dev:ui` 调界面；
+执行约束（2026-12-29）：本地仅 `npm run dev:ui` 调界面；
 全部 cargo/打包/门禁验证走 GitHub Actions，每批以 CI 全绿收口。批次顺序
 保证每批推送后仓库可编译、门禁自洽，不留跨批的中间破态。
 

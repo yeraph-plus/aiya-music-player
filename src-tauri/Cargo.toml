@@ -47,6 +47,9 @@ image.workspace = true
 rusqlite.workspace = true
 ts-rs.workspace = true
 souvlaki = "0.8"
+# docs/85 曲目删除：回收站语义（Windows IFileOperation / FreeDesktop），
+# 资源管理器 Delete 键同款，可还原；不引彻底删除路径
+trash = "5"
 tauri-plugin-single-instance = "2"
 [dev-dependencies]
 # 安装轨道的临时目录（造假套件包 / 落下载文件）

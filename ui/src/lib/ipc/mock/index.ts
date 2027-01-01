@@ -131,6 +131,8 @@ function dispatch(mock: MockBackend, cmd: string, a: Record<string, unknown>): u
       return null;
     case 'file_transfer_open_target':
       return mock.fileTransferOpenTarget(a.targetDir as string);
+    case 'file_delete_tracks':
+      return mock.fileDeleteTracks(a.trackIds as string[]);
 
     /* player */
     case 'player_state':

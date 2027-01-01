@@ -30,6 +30,10 @@ export interface TrackMenuActions {
   reveal(): void;
   /** 播放列表视图下是"从列表移除"，曲库视图下是"从曲库移除" */
   remove(): void;
+  /** 把选择集的源文件移动到所选目录（docs/85，走搬运任务弹窗） */
+  moveFilesTo(): void;
+  /** 把选择集的源文件移入回收站（docs/85，先过确认弹窗） */
+  deleteFiles(): void;
 }
 
 /**
@@ -67,9 +71,23 @@ export function trackMenuItems(
       { label: t('lib.menu.reveal'), action: actions.reveal, disabled: !track },
     );
   }
+  // 文件级动作（docs/85）：与「移出曲库」是两件事——上面只删索引，
+  // 下面动磁盘文件。「删除文件」放最底部：文件进回收站仍比移出曲库重一级，
+  // danger 醒目 + 位置惯例（最重的动作在最下面）。
+  items.push({
+    label: t('lib.menu.moveFilesTo'),
+    action: actions.moveFilesTo,
+    disabled: !track,
+  });
   items.push({
     label: inPlaylist ? t('lib.menu.removeFromPlaylist') : t('lib.menu.removeFromLibrary'),
     action: actions.remove,
+    disabled: !track,
+    danger: true,
+  });
+  items.push({
+    label: t('lib.menu.deleteFiles'),
+    action: actions.deleteFiles,
     disabled: !track,
     danger: true,
   });

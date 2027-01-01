@@ -1,10 +1,12 @@
 import { asApiError, errorMessage, isBusy } from '../lib/errors';
 import { t } from '../lib/i18n.svelte';
 import { events, ipc } from '../lib/ipc';
-import type { FileTransferDone, FileTransferState } from '../lib/ipc/generated';
+import type { FileDeleteDone, FileTransferDone, FileTransferState } from '../lib/ipc/generated';
 import type { PlaylistSummary } from '../lib/ipc/generated/PlaylistSummary';
 import { library } from './library.svelte';
+import { list } from './list.svelte';
 import { notify } from './notify.svelte';
+import { selection } from './selection.svelte';
 
 /**
  * 全局文件搬运任务（移动/拷贝，docs/84）。
@@ -28,6 +30,10 @@ class FileTaskStore {
   /** 终态 receipt（成功/取消/失败明细）。用户点「关闭」才清，不是自动消失——
    * 失败明细要留在屏幕上让人看清哪几首没搬成。 */
   receipt = $state<FileTransferDone | null>(null);
+
+  /** 回收站删除的汇总（docs/85）。与搬运 receipt 分开：形状不同、
+   * 无任务弹窗生命周期（同步命令立即返回），只在有失败明细时弹窗。 */
+  deleteReceipt = $state<FileDeleteDone | null>(null);
 
   /** 受理中（pickFolder 对话框 + start 往返）：入口按钮防抖 */
   starting = $state(false);
@@ -73,11 +79,43 @@ class FileTaskStore {
     mode: 'copy' | 'move',
     options?: { wrapFolder?: boolean; includeLyrics?: boolean; namePolicy?: 'skip' | 'rename' },
   ): Promise<void> {
+    await this.accept(
+      { kind: 'playlist', id: playlist.id },
+      mode,
+      options?.includeLyrics ?? true,
+      options?.namePolicy ?? 'rename',
+      options?.wrapFolder ? playlist.name : undefined,
+      playlist,
+    );
+  }
+
+  /**
+   * 曲目选择集搬运（docs/85 曲目级「移动到…」）。scope=tracks 的后端通道
+   * docs/84 就已预留，这里只是接上：与歌单入口共用受理段与任务弹窗。
+   * 平铺进所选目录（无歌单名文件夹），策略/歌词取默认。
+   */
+  async startForTracks(ids: string[], mode: 'copy' | 'move'): Promise<void> {
+    if (ids.length === 0) return;
+    await this.accept({ kind: 'tracks', ids }, mode, true, 'rename', undefined, null);
+  }
+
+  /**
+   * 共享受理段（docs/84 §1-5 编排）：pickFolder（null = 用户取消）→
+   * 受理 → 弹窗进入 running 态。`scopeSource` 仅用于空歌单提示。
+   */
+  private async accept(
+    scope: { kind: 'playlist'; id: string } | { kind: 'tracks'; ids: string[] },
+    mode: 'copy' | 'move',
+    includeLyrics: boolean,
+    namePolicy: 'skip' | 'rename',
+    folder: string | undefined,
+    scopeSource: PlaylistSummary | null,
+  ): Promise<void> {
     if (this.running || this.starting) {
       notify.showToast(t('library.fileTask.busyToast'));
       return;
     }
-    if (playlist.trackCount === 0) {
+    if (scopeSource && scopeSource.trackCount === 0) {
       notify.showToast(t('library.fileTask.emptyPlaylistToast'));
       return;
     }
@@ -86,16 +124,12 @@ class FileTaskStore {
       // 系统目录选择框；null = 用户取消，什么也不做
       const dir = await ipc.library.pickFolder();
       if (!dir) return;
-      const started = await ipc.files.transferStart(
-        { kind: 'playlist', id: playlist.id },
-        dir,
-        {
-          mode,
-          includeLyrics: options?.includeLyrics ?? true,
-          namePolicy: options?.namePolicy ?? 'rename',
-          folder: options?.wrapFolder ? playlist.name : undefined,
-        },
-      );
+      const started = await ipc.files.transferStart(scope, dir, {
+        mode,
+        includeLyrics,
+        namePolicy,
+        folder,
+      });
       this.receipt = null;
       this.running = {
         jobId: started.jobId,
@@ -114,6 +148,35 @@ class FileTaskStore {
     } finally {
       this.starting = false;
     }
+  }
+
+  /**
+   * 回收站删除选择集（docs/85）。同步命令（无进度事件），成功集已由后端
+   * 随删移出曲库——这里接住 receipt 后做与「从曲库移除」同款的界面收尾
+   * （清选择 + 刷统计/歌单/列表），让被删的行立刻消失。
+   */
+  async deleteTracks(ids: string[]): Promise<void> {
+    if (ids.length === 0) return;
+    try {
+      const receipt = await ipc.files.deleteTracks(ids);
+      selection.clear();
+      await library.loadStats();
+      await library.loadPlaylists();
+      await list.reload({ restore: true });
+      if (receipt.failures.length === 0) {
+        notify.showToast(t('library.fileTask.deletedToast', { n: receipt.deleted }));
+        return;
+      }
+      // 有失败明细（如正在播放被锁）：弹窗展示，成功与失败同屏如实
+      this.deleteReceipt = receipt;
+    } catch (e) {
+      notify.showError(errorMessage(asApiError(e)));
+    }
+  }
+
+  /** 关闭删除汇总弹窗 */
+  dismissDeleteReceipt(): void {
+    this.deleteReceipt = null;
   }
 
   /** 取消进行中的任务。已搬完的不回滚，终态由 files:done 如实汇总 */

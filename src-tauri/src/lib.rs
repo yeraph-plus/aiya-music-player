@@ -604,6 +604,7 @@ pub fn run() {
             commands::files::file_transfer_cancel,
             commands::files::file_transfer_state,
             commands::files::file_transfer_open_target,
+            commands::files::file_delete_tracks,
             commands::player::player_state,
             commands::player::player_queue,
             commands::player::player_play_tracks,

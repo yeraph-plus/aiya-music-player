@@ -119,6 +119,36 @@
   </Dialog>
 {/if}
 
+{#if fileTask.deleteReceipt}
+  {@const d = fileTask.deleteReceipt}
+  <Dialog
+    title={t('library.fileTask.deleteReceiptTitle')}
+    onclose={() => fileTask.dismissDeleteReceipt()}
+  >
+    <div class="task-body">
+      <p class="task-meta">
+        {t('library.fileTask.deleteReceiptSummary', { d: d.deleted, r: d.removed })}
+      </p>
+      {#if d.failures.length > 0}
+        <p class="task-fail-title">{t('library.fileTask.failuresTitle', { n: d.failures.length })}</p>
+        <ul class="task-failures">
+          {#each d.failures as f}
+            <li>
+              <span class="task-fail-path">{f.path}</span>
+              <span class="task-fail-reason">{f.message}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+    {#snippet actions()}
+      <Button variant="primary" onclick={() => fileTask.dismissDeleteReceipt()}>
+        {t('common.close')}
+      </Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
 <style>
   .task-body {
     display: flex;

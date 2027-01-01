@@ -26,6 +26,7 @@ import type {
   Diagnostics,
   DroppedItem,
   EqSettings,
+  FileDeleteDone,
   FileTransferStarted,
   HistoryStats,
   LibraryRoots,
@@ -1028,6 +1029,16 @@ export class MockBackend {
   fileTransferOpenTarget(_targetDir: string): RevealResult {
     void _targetDir;
     return { revealed: false, reason: '预览模式没有文件管理器' };
+  }
+
+  /**
+   * 回收站删除（docs/85）的预览形状：mock 不真删 tracks（真删会破坏
+   * 预览曲库的可重复性），回"全部成功"的汇总让吐司/流程可验；失败明细
+   * 形态用 `?simulateFailure=1` 之类没有——需要验弹窗时手改这里即可。
+   */
+  fileDeleteTracks(trackIds: string[]): FileDeleteDone {
+    void trackIds;
+    return { deleted: trackIds.length, removed: trackIds.length, failures: [] };
   }
 
   /* lyrics / history */

@@ -94,6 +94,20 @@
           nav.go({ kind: 'album', id });
         },
         reveal: () => void revealTrack(menu.track?.id),
+        // 文件级动作（docs/85）：作用于选择集，与歌单入口共用任务弹窗
+        moveFilesTo: () => {
+          void (async () => {
+            const ids = await list.selectionIds();
+            await fileTask.startForTracks(ids, 'move');
+          })();
+        },
+        deleteFiles: () => {
+          void (async () => {
+            const ids = await list.selectionIds();
+            if (ids.length === 0) return;
+            overlay.dialog = { kind: 'confirmDeleteFiles', ids };
+          })();
+        },
         remove: () => {
           // 歌单视图为"从歌单移除"（按下标，倒序执行以避免位移），
           // 曲库视图为"从曲库移除"（按 ID 走确认对话框）
@@ -392,6 +406,14 @@
     void list.removeTracks(ids);
   }
 
+  /** 回收站删除（docs/85）：确认后走 fileTask 编排，行消失与汇总都在那里 */
+  function submitDeleteFiles(): void {
+    if (overlay.dialog?.kind !== 'confirmDeleteFiles') return;
+    const ids = overlay.dialog.ids;
+    overlay.closeDialog();
+    void fileTask.deleteTracks(ids);
+  }
+
   function submitAddTo(playlistId: string): void {
     if (overlay.dialog?.kind !== 'addToPlaylist') return;
     const ids = overlay.dialog.ids;
@@ -565,6 +587,18 @@
     {#snippet actions()}
       <Button bind:ref={removeCancelEl} onclick={() => overlay.closeDialog()}>{t('common.cancel')}</Button>
       <Button variant="danger" onclick={submitRemoveTracks}>{t('common.remove')}</Button>
+    {/snippet}
+  </AlertDialog>
+{:else if overlay.dialog?.kind === 'confirmDeleteFiles'}
+  <AlertDialog
+    title={t('shell.playlist.deleteFilesTitle')}
+    description={t('shell.playlist.deleteFilesDesc', { n: overlay.dialog.ids.length })}
+    onclose={() => overlay.closeDialog()}
+    autofocus={() => deleteCancelEl?.focus()}
+  >
+    {#snippet actions()}
+      <Button bind:ref={deleteCancelEl} onclick={() => overlay.closeDialog()}>{t('common.cancel')}</Button>
+      <Button variant="danger" onclick={submitDeleteFiles}>{t('common.delete')}</Button>
     {/snippet}
   </AlertDialog>
 {:else if overlay.dialog?.kind === 'trackFilter'}

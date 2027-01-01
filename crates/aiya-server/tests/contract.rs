@@ -94,6 +94,8 @@ const DESKTOP_ONLY: &[&str] = &[
     "file_transfer_cancel",
     "file_transfer_state",
     "file_transfer_open_target",
+    // 回收站删除（docs/85）：同上，且走 OS 回收站 API
+    "file_delete_tracks",
 ];
 
 #[test]

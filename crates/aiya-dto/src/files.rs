@@ -88,3 +88,27 @@ pub struct FileTransferState {
     pub total: i64,
     pub current_file: Option<String>,
 }
+
+/// 回收站删除的汇总（docs/85：同步命令，不进搬运任务槽，无进度事件）。
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDeleteDone {
+    /// 进回收站的文件数
+    #[ts(type = "number")]
+    pub deleted: i64,
+    /// 随删行移出曲库的曲目数（删除失败的文件保留库行）
+    #[ts(type = "number")]
+    pub removed: i64,
+    /// 失败明细：正在播放的文件被 std File::open 的 share mode 锁住
+    /// （无 FILE_SHARE_DELETE，os error 32）是最常见失败，如实报出
+    pub failures: Vec<FileDeleteFailure>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct FileDeleteFailure {
+    pub path: String,
+    pub message: String,
+}

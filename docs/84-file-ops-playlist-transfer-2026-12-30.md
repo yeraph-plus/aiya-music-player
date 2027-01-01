@@ -242,7 +242,7 @@ files:progress/done 事件订阅（events.ts）。
   引用存活）、携带歌词、冲突两策略（skip / (1) 改名）、同名文件夹合并、
   取消中断、歌单名含非法字符、空歌单、exFAT U 盘、任务占用聚焦弹窗。
 
-本地环境要点（已写入工作区 AGENTS.md）：本地编 Tauri 主程序**必须 MSVC**
+本地环境要点：本地编 Tauri 主程序**必须 MSVC**
 （GNU 工具链 `aiya_lib.dll` 导出符号 18 万+ 撞 GNU ld 65535 ordinal 上限，
 无解）；VS Build Tools 18 + MSVC 14.52 + SDK 10.0.26100 已备齐；`target/`
 （5.5G）留作增量缓存。
