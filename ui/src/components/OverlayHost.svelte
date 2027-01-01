@@ -683,24 +683,23 @@
         disabled={fileTask.starting}
       >{t('library.fileTask.targetBrowse')}</Button>
     </div>
+    <!-- 选项两行各一行（真机反馈）：第一行歌词同步（动词跟 mode 走），第二行
+         重名策略也是 Switch——开=跳过同名，关=重命名（比下拉少一次点击） -->
     <div class="target-opts">
       <Switch
         checked={targetLyrics}
         label={t('library.fileTask.optLyrics')}
         onchange={(v) => (targetLyrics = v)}
       />
-      <span class="target-opts-label">{t('library.fileTask.optLyrics')}</span>
-      <span class="target-opts-spacer"></span>
-      <span class="target-opts-label">{t('library.fileTask.optPolicy')}</span>
-      <Select
+      <span class="target-opts-label">{t('library.fileTask.optLyrics', { mode: overlay.dialog.mode === 'move' ? t('library.fileTask.modeMove') : t('library.fileTask.modeCopy') })}</span>
+    </div>
+    <div class="target-opts">
+      <Switch
+        checked={targetPolicy === 'skip'}
         label={t('library.fileTask.optPolicy')}
-        value={targetPolicy}
-        options={[
-          { value: 'rename', label: t('library.fileTask.policyRename') },
-          { value: 'skip', label: t('library.fileTask.policySkip') },
-        ]}
-        onchange={(v) => (targetPolicy = v as 'skip' | 'rename')}
+        onchange={(v) => (targetPolicy = v ? 'skip' : 'rename')}
       />
+      <span class="target-opts-label">{t('library.fileTask.optPolicy')}</span>
     </div>
     {#snippet actions()}
       <Button onclick={() => overlay.closeDialog()} disabled={fileTask.starting}>{t('common.cancel')}</Button>
@@ -1037,9 +1036,5 @@
   .target-opts-label {
     font-size: var(--fs-sm);
     color: var(--text-2);
-  }
-
-  .target-opts-spacer {
-    flex: 1;
   }
 </style>
