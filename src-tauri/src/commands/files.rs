@@ -346,9 +346,16 @@ pub(crate) async fn file_transfer_open_target(
 /// 语义（用户拍板 docs/85 §0）：仅回收站（`trash` crate，Windows 走
 /// IFileOperation，资源管理器 Delete 键同款）；删除成功的文件**同时移出
 /// 曲库**（删 tracks 行，playlist_items/history 外键级联 + 队列摘除，镜像
-/// `library_remove_tracks`）；删除失败的文件保留库行、进失败明细——最常见
-/// 失败是正在播放：audio host 的 `std::fs::File::open` share mode 不含
-/// FILE_SHARE_DELETE，文件被锁（os error 32），如实报出，不静默。
+/// `library_remove_tracks`）。
+///
+/// 正在播放的曲目在删除集里：先摘队列再动回收站。`QueueOp::Remove` 命中
+/// 当前曲的归约语义就是主流播放器的行为——自动切到下一曲（队列清空则
+/// 停止）。不先切走必败于占用锁：audio host 的 `std::fs::File::open`
+/// share mode 不含 FILE_SHARE_DELETE（os error 32）。切歌是异步的（停流→
+/// 关句柄在 audio host 侧），第一拍可能仍锁着，对刚才是当前曲的那首重试
+/// 一拍；仍失败进失败明细、保留库行，不静默。失败但队列已摘的边角：该曲
+/// 从队列消失却还在库里，下次切歌/重扫自然对齐——比反过来（先删行再切，
+/// 失败了行没了文件还在）代价小得多。
 #[tauri::command]
 pub(crate) async fn file_delete_tracks(
     app: AppHandle,
@@ -358,6 +365,36 @@ pub(crate) async fn file_delete_tracks(
     if track_ids.is_empty() {
         return Err(dto::ApiError::invalid_arg("no track ids given"));
     }
+
+    // 当前曲在删除集里 → 先摘队列（Remove 命中当前曲 = 自动下一曲/停止，
+    // 引擎随之松开旧文件），见本命令 doc 注释。快照取 `queue_snapshot()`
+    // 的 `index`（= cursor，播放顺序下标）——ids 是按播放顺序给的，两处
+    // 必须同坐标系；`state().index` 是队列原序下标，混用会找错歌。
+    // 只有真装载过（Playing/Paused/Loading）引擎才持有文件句柄；Idle 下
+    // cursor 指着队首但什么都没开，摘队列只会无端触发一次暂停态装载。
+    let was_playing_id: Option<String> = {
+        let actor = state
+            .player
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let snap = actor.queue_snapshot();
+        let loaded = matches!(
+            actor.state().status,
+            aiya_player::PlaybackStatus::Playing
+                | aiya_player::PlaybackStatus::Paused
+                | aiya_player::PlaybackStatus::Loading
+        );
+        if loaded {
+            snap.ids.get(snap.index).cloned()
+        } else {
+            None
+        }
+    }
+    .filter(|id| track_ids.contains(id));
+    if let Some(id) = &was_playing_id {
+        crate::commands::player::prune_queue_for_deleted(&state, &app, std::slice::from_ref(id));
+    }
+
     // id -> path（只取仍存在的行；已不在库里的 id 幂等跳过，不算失败）
     let pairs: Vec<(String, PathBuf)> = state
         .db()
@@ -383,7 +420,20 @@ pub(crate) async fn file_delete_tracks(
         let mut ok = Vec::new();
         let mut failed = Vec::new();
         for (id, path) in pairs {
-            match trash::delete(&path) {
+            // 刚才是当前曲的那首：引擎停流→关句柄有毫秒级延迟，第一拍可能
+            // 仍锁着，等一拍重试一次；仍失败才进明细。
+            let mut retriable = was_playing_id.as_deref() == Some(id.as_str());
+            let result = loop {
+                match trash::delete(&path) {
+                    Ok(()) => break Ok(()),
+                    Err(_) if retriable => {
+                        retriable = false;
+                        std::thread::sleep(std::time::Duration::from_millis(400));
+                    }
+                    Err(e) => break Err(e),
+                }
+            };
+            match result {
                 Ok(()) => ok.push(id),
                 Err(e) => failed.push(dto::files::FileDeleteFailure {
                     path: path.display().to_string(),

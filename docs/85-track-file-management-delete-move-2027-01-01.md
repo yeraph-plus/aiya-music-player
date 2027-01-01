@@ -30,16 +30,26 @@ mode)` 编排（pickFolder → 受理 → 弹窗），与歌单入口同一条�
   spawn_blocking 里逐文件 `trash::delete`（不用 `delete_all`——一批里一个
   失败不该拖累其余），成功集在 DB 事务里 `DELETE FROM tracks` +
   `prune_queue_for_deleted`（镜像 `library_remove_tracks` 语义）。
+- **正在播放的曲目在删除集里：先摘队列再动回收站**（真机目验后追加，
+  主流播放器行为）。`QueueOp::Remove` 命中当前曲的归约语义就是"自动下一
+  曲，队列清空则停止"。不先切走必败于占用锁：audio host 的
+  `std::fs::File::open` share mode 不含 FILE_SHARE_DELETE（os error 32）。
+  切歌是异步的，对刚才是当前曲的那首失败重试一拍（400ms）；仍失败进
+  失败明细、保留库行。判定"当前曲"取 `queue_snapshot()` 的 `index`
+  （= cursor，播放顺序下标），且仅在 Playing/Paused/Loading 下生效——
+  Idle 时 cursor 指着队首但引擎没开文件，摘队列只会无端触发暂停态装载。
 - **不进 `file_job` 槽**：回收站删除是同卷 rename 级操作（500 首 < 1s），
   无进度事件需求；与搬运任务互不干扰，删除进行中可以照常发起搬运。
 - DTO：`FileDeleteDone { deleted, removed, failed: Vec<{path, message}> }`。
 
 ### 1-3 确认弹窗与 receipt
 
-- `overlay.dialog` 加 `{ kind: 'confirmDeleteFiles', ids }`，镜像现有
-  `removeTracks` 确认框（列数量 + danger 确认）；文案提醒**正在播放的
-  文件会被占用锁住删不掉**（`std::fs::File::open` 默认 share mode 不含
-  FILE_SHARE_DELETE，os error 32——如实进失败明细，不做自动跳过的花活）。
+- `overlay.dialog` 加 `{ kind: 'confirmDeleteFiles', ids, names }`。
+  文案按真机反馈收紧：标题直接带数量「删除 {n} 个音频文件」；正文只有
+  一句「将移动到回收站」+ 文件名清单（AlertDialog 加可选 `children`
+  snippet 渲染，清单从 `TrackWindow` 缓存取标题、超高滚动，跨页未缓存
+  的行不进清单、数量以 ids 为准）；菜单项与吐司的括号补充文本
+  （移入回收站 / 回收站可还原）全部删除。
 - 删除 receipt：成功且无失败 → 吐司汇总；有失败 → 复用 FileTaskModal
   显示明细（fileTask store 加 `deleteReceipt` 态）。
 

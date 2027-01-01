@@ -178,9 +178,8 @@ export const shellZh = {
   'shell.playlist.deleteDesc': '「{name}」会被删除，曲库里的歌曲不受影响。',
   'shell.playlist.removeTracksTitle': '从曲库移除',
   'shell.playlist.removeTracksDesc': '将从曲库移除 {n} 首曲目。磁盘上的文件不会被删除，下次扫描会重新导入。',
-  'shell.playlist.deleteFilesTitle': '删除文件',
-  'shell.playlist.deleteFilesDesc':
-    '把 {n} 首曲目的源文件移入系统回收站，并从曲库移除。文件可在回收站还原，但曲库记录与播放历史不会恢复。正在播放的曲目会被占用锁住删不掉，建议先停止播放或切歌。',
+  'shell.playlist.deleteFilesTitle': '删除 {n} 个音频文件',
+  'shell.playlist.deleteFilesDesc': '将移动到回收站',
 
   /* OverlayHost：筛选器对话框 */
   'shell.filter.title': '筛选曲目',
@@ -332,9 +331,8 @@ export const shellEn: Record<keyof typeof shellZh, string> = { ...shellKeysEn,
   'shell.playlist.deleteDesc': '"{name}" will be deleted. Tracks in the library are not affected.',
   'shell.playlist.removeTracksTitle': 'Remove from library',
   'shell.playlist.removeTracksDesc': 'This removes {n} tracks from the library. Files on disk are not deleted and will be imported again on the next scan.',
-  'shell.playlist.deleteFilesTitle': 'Delete files',
-  'shell.playlist.deleteFilesDesc':
-    'Moves the source files of {n} tracks to the recycle bin and removes them from the library. Files can be restored from the bin, but library records and play history will not come back. Tracks currently playing are locked and cannot be deleted - stop playback first.',
+  'shell.playlist.deleteFilesTitle': 'Delete {n} audio files',
+  'shell.playlist.deleteFilesDesc': 'These files will be moved to the recycle bin',
 
   'shell.filter.title': 'Filter tracks',
   'shell.filter.desc': 'Filter the current list by date added, genre, artist, album or year; empty fields are ignored, and the filter clears when you leave the page',

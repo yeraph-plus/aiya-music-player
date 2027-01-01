@@ -53,7 +53,7 @@ export const libraryZh = {
   'library.fileTask.emptyPlaylistToast': '歌单为空，没有可搬的文件',
   'library.fileTask.cancelFailed': '取消请求失败：{message}',
   'library.fileTask.rescanFailed': '移动完成，但触发曲库扫描失败：{message}',
-  'library.fileTask.deletedToast': '已删除 {n} 个文件（回收站可还原）',
+  'library.fileTask.deletedToast': '已删除 {n} 个文件',
   'library.fileTask.deleteReceiptTitle': '删除完成',
   'library.fileTask.deleteReceiptSummary': '进回收站 {d} 个 · 移出曲库 {r} 首',
 
@@ -290,7 +290,7 @@ export const libraryEn: Record<keyof typeof libraryZh, string> = {
   'library.fileTask.emptyPlaylistToast': 'Playlist is empty, nothing to transfer',
   'library.fileTask.cancelFailed': 'Cancel request failed: {message}',
   'library.fileTask.rescanFailed': 'Move finished, but rescanning the library failed: {message}',
-  'library.fileTask.deletedToast': '{n} files deleted (restorable from the bin)',
+  'library.fileTask.deletedToast': '{n} files deleted',
   'library.fileTask.deleteReceiptTitle': 'Deletion finished',
   'library.fileTask.deleteReceiptSummary': '{d} files binned · {r} removed from library',
 

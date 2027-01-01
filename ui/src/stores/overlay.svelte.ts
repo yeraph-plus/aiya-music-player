@@ -19,7 +19,7 @@ export type Dialog =
   | { kind: 'deletePlaylist'; playlist: PlaylistSummary }
   | { kind: 'addToPlaylist'; ids: string[] }
   | { kind: 'removeTracks'; ids: string[] }
-  | { kind: 'confirmDeleteFiles'; ids: string[] }
+  | { kind: 'confirmDeleteFiles'; ids: string[]; names: string[] }
   /** 列表工具条的筛选器模态框；草稿状态在 OverlayHost 本地 */
   | { kind: 'trackFilter' }
   /**

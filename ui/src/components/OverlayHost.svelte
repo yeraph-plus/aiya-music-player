@@ -103,9 +103,16 @@
         },
         deleteFiles: () => {
           void (async () => {
+            const indices = selection.sortedIndices();
             const ids = await list.selectionIds();
             if (ids.length === 0) return;
-            overlay.dialog = { kind: 'confirmDeleteFiles', ids };
+            // 文件名清单给确认弹窗：从列表窗口缓存取标题，没缓存到的行
+            // （跨页多选且页已逐出）不进清单——弹窗列表只显示能取到的部分，
+            // 数量以 ids 为准。
+            const names = indices
+              .map((i) => list.trackWindow.get(i)?.title ?? '')
+              .filter((n) => n.length > 0);
+            overlay.dialog = { kind: 'confirmDeleteFiles', ids, names };
           })();
         },
         remove: () => {
@@ -591,11 +598,20 @@
   </AlertDialog>
 {:else if overlay.dialog?.kind === 'confirmDeleteFiles'}
   <AlertDialog
-    title={t('shell.playlist.deleteFilesTitle')}
-    description={t('shell.playlist.deleteFilesDesc', { n: overlay.dialog.ids.length })}
+    title={t('shell.playlist.deleteFilesTitle', { n: overlay.dialog.ids.length })}
+    description={t('shell.playlist.deleteFilesDesc')}
     onclose={() => overlay.closeDialog()}
     autofocus={() => deleteCancelEl?.focus()}
   >
+    {#snippet children()}
+      {#if overlay.dialog?.kind === 'confirmDeleteFiles' && overlay.dialog.names.length > 0}
+        <ul class="delete-files-list">
+          {#each overlay.dialog.names as name, i (i)}
+            <li>{name}</li>
+          {/each}
+        </ul>
+      {/if}
+    {/snippet}
     {#snippet actions()}
       <Button bind:ref={deleteCancelEl} onclick={() => overlay.closeDialog()}>{t('common.cancel')}</Button>
       <Button variant="danger" onclick={submitDeleteFiles}>{t('common.delete')}</Button>
@@ -884,5 +900,28 @@
     font-size: var(--fs-base);
     color: var(--text-2);
     text-align: center;
+  }
+
+  /* 删除确认弹窗的文件名清单：超高滚动，单行截断 */
+  .delete-files-list {
+    margin: 0 0 4px;
+    padding: 0;
+    max-height: 180px;
+    overflow-y: auto;
+    list-style: none;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+  }
+
+  .delete-files-list li {
+    padding: 5px 10px;
+    font-size: var(--fs-sm);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .delete-files-list li + li {
+    border-top: 1px solid var(--line);
   }
 </style>
