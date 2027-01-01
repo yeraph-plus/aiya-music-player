@@ -83,6 +83,14 @@ export function boot(options: { onState: (state: PlayerState) => void }): () => 
     await playlists.refresh();
 
     await library.loadStats();
+    // 缺失位置告警改启动吐司（真机反馈：不再常驻首页标题行）。stats 已就位，
+    // 有缺失时提示一次去哪儿处理；首页/设置页不再挂常驻按钮。
+    if ((library.stats?.missingLocations ?? 0) > 0) {
+      notify.showToast(
+        t('library.stats.missingToast', { n: library.stats!.missingLocations }),
+        5200,
+      );
+    }
     await list.reload({ restore: true });
 
     // fetchState 与 player:state 事件并发：事件已先到时 store 里已是新状态，

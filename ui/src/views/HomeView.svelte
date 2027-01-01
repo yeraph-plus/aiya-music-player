@@ -160,13 +160,7 @@
           <span class="page-kicker">PLAYLISTS</span>
           <span class="section-meta">{t('now.home.playlistCount', { n: playlists.items.length })}</span>
         </div>
-        <!-- 缺失警告的唯一的统计位：有缺失时出现在标题行右侧，点击去设置→
-             曲库处理；性质是告警不是导航 -->
-        {#if library.stats && library.stats.missingLocations > 0}
-          <button class="stat-warn" onclick={() => nav.settingsAt('library')}>
-            {t('now.home.missingLocationsCta', { n: library.stats.missingLocations })}
-          </button>
-        {/if}
+        <!-- 缺失告警已改为启动吐司（真机反馈：常驻按钮占标题行），不再挂这里 -->
       </div>
       <div class="playlist-row">
         {#each playlists.items as playlist (playlist.id)}

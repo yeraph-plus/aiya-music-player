@@ -13,7 +13,6 @@
 export const nowZh = {
   /* HomeView：歌单区标题行、歌单卡与空态 */
   'now.home.playlistCount': '{n} 个',
-  'now.home.missingLocationsCta': '{n} 个位置缺失，去处理',
   'now.home.playPlaylistTip': '播放「{name}」',
   'now.home.playPlaylistAria': '播放 {name}',
   'now.home.playlistEmpty': '从曲目右键菜单或批量操作创建歌单。',
@@ -57,7 +56,6 @@ export const nowZh = {
 
 export const nowEn: Record<keyof typeof nowZh, string> = {
   'now.home.playlistCount': '{n}',
-  'now.home.missingLocationsCta': '{n} missing locations — review them',
   'now.home.playPlaylistTip': 'Play "{name}"',
   'now.home.playPlaylistAria': 'Play {name}',
   'now.home.playlistEmpty': 'Create playlists from the track right-click menu or batch actions.',

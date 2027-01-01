@@ -178,19 +178,6 @@
   background: color-mix(in srgb, var(--surface-3) 40%, transparent);
 }
 
-/* 缺失警告：歌单区标题行右侧的动作位（唯一保留的统计位）。
-   不是装饰——点了去设置→曲库处理 */
-.stat-warn {
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--fs-sm);
-  color: var(--warn);
-}
-
-.stat-warn:hover {
-  text-decoration: underline;
-}
-
 /* 歌单卡片行：横向滚动，卡片定宽。
    封面即播放键（点击直接起播不跳页），名字才是路由入口。
    滚动条平时透明、hover 才现形（与歌词区同一处理）：这一行是本页的主视觉，
