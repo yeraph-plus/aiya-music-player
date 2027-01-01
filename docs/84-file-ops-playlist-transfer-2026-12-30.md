@@ -143,6 +143,22 @@
   xdg-open）。
 - i18n 键落 library/shell 域，中英两份。
 
+### 2-3b 目标目录弹窗与 receipt 改版（2027-01-02 真机反馈）
+
+- **统一目标目录弹窗**：拷贝/移动/导出歌单共用同一个 `pickTransferTarget`
+  弹窗，mode 由入口传入（标题体现，用户不可改），弹窗内可改全部选项——
+  携带歌词开关（歌词 = 源侧同目录同名 .lrc，与 `aiya-data::lyrics` 同一
+  策略；应用不另存歌词缓存，即"歌曲同位置的歌词"）+ 重名冲突策略
+  （重命名(1)/跳过）。路径粘贴/手输，「浏览」键发起系统选框回填。
+- **receipt 拆行 + 明细列表**：废弃「成功 N 首 · 改名 R · 跳过 S · 歌词 L」
+  点串，改成分行主句（成功拷贝了 N 个文件 / 成功移动了 N 个文件，mode
+  分支）+ 次行（携带歌词 N 份，有才显）+ 改名 li 列表（`A.flac → A (1).flac`）
+  + 跳过 li 列表（显示名）。DTO `FileTransferDone` 的 `renamed`/`skipped`
+  计数换成明细列表（计数 = 列表长度，两处表达同一件事必然打架）；
+  `FileTransferRename { from, to }` 新增。引擎 `build_plan` 收集
+  `skipped_files`（missing/同名撞车/词撞车，显示名），`run_transfer` 收集
+  `renamed_files`（源名 → 目标名）。
+
 ### 2-4 执行体（v2 改：引擎下沉跨平台 crate）
 
 - **搬运引擎 = `crates/aiya-data/src/transfer.rs`**：任务循环（预检 → 逐

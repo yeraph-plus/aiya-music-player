@@ -91,13 +91,33 @@
   >
     <div class="task-body">
       <p class="task-meta">
-        {t('library.fileTask.receiptSummary', {
+        {t(r.mode === 'move' ? 'library.fileTask.receiptMoved' : 'library.fileTask.receiptCopied', {
           n: r.transferred,
-          r: r.renamed,
-          s: r.skipped,
-          l: r.lrcTransferred,
         })}
       </p>
+      {#if r.lrcTransferred > 0}
+        <p class="task-meta-sub">{t('library.fileTask.receiptLyrics', { n: r.lrcTransferred })}</p>
+      {/if}
+      {#if r.renamed.length > 0}
+        <p class="task-list-title">{t('library.fileTask.renamedTitle', { n: r.renamed.length })}</p>
+        <ul class="task-list">
+          {#each r.renamed as rn, i (i)}
+            <li>
+              <span class="task-rename-from">{rn.from}</span>
+              <span class="task-rename-arrow" aria-hidden="true">→</span>
+              <span class="task-rename-to">{rn.to}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if r.skipped.length > 0}
+        <p class="task-list-title">{t('library.fileTask.skippedTitle', { n: r.skipped.length })}</p>
+        <ul class="task-list">
+          {#each r.skipped as name, i (i)}
+            <li>{name}</li>
+          {/each}
+        </ul>
+      {/if}
       {#if r.failures.length > 0}
         <p class="task-fail-title">{t('library.fileTask.failuresTitle', { n: r.failures.length })}</p>
         <ul class="task-failures">
@@ -159,6 +179,45 @@
   .task-meta {
     margin: 0;
     font-size: var(--fs-md);
+    color: var(--text-1);
+  }
+  .task-meta-sub {
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+  .task-list-title {
+    margin: var(--space-2) 0 0;
+    font-size: var(--fs-md);
+    color: var(--text-1);
+    font-weight: 600;
+  }
+  /* 改名/跳过明细：与失败列表同一节奏，单行截断 */
+  .task-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 160px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .task-list li {
+    font-size: var(--fs-sm);
+    color: var(--text-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .task-rename-from {
+    color: var(--text-2);
+  }
+  .task-rename-arrow {
+    margin: 0 6px;
+    color: var(--text-3);
+  }
+  .task-rename-to {
     color: var(--text-1);
   }
   .task-file {

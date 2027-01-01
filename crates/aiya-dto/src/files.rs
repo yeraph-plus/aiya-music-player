@@ -42,8 +42,20 @@ pub struct FileTransferFailure {
     pub reason: String,
 }
 
+/// 改名明细条目（真机反馈：receipt 用 li 列表列出谁被重命名成了什么）。
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+#[ts(export)]
+#[serde(rename_all = "camelCase")]
+pub struct FileTransferRename {
+    /// 源文件名（显示用，不含路径）
+    pub from: String,
+    /// 实际落盘名（如 `A (1).flac`）
+    pub to: String,
+}
+
 /// 终态事件载荷（`files:done`）。一次任务只有一种 mode，copied/moved
-/// 不分列——`transferred` 计音频成功数，歌词另计。
+/// 不分列——`transferred` 计音频成功数，歌词另计。改名/跳过带**明细列表**
+/// （计数由列表长度给出，不再单独字段——两处表达同一件事必然打架）。
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[ts(export)]
 #[serde(rename_all = "camelCase")]
@@ -57,12 +69,10 @@ pub struct FileTransferDone {
     pub transferred: i64,
     #[ts(type = "number")]
     pub lrc_transferred: i64,
-    /// 因冲突改名而成功的音频数
-    #[ts(type = "number")]
-    pub renamed: i64,
-    /// 计划期跳过数（源不存在 + policy=Skip 的同名撞车）
-    #[ts(type = "number")]
-    pub skipped: i64,
+    /// 改名明细（冲突消解：`A.flac` → `A (1).flac`）
+    pub renamed: Vec<FileTransferRename>,
+    /// 跳过明细（源不存在 + policy=Skip 撞车 + 词撞车；显示名）
+    pub skipped: Vec<String>,
     /// 取消时已完成的不回滚，此标记如实上报
     pub cancelled: bool,
     pub failures: Vec<FileTransferFailure>,

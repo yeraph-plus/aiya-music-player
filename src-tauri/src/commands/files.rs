@@ -268,8 +268,15 @@ pub(crate) async fn file_transfer_start(
             target_dir: plan.root.display().to_string(),
             transferred: summary.transferred as i64,
             lrc_transferred: summary.lrc_transferred as i64,
-            renamed: summary.renamed as i64,
-            skipped: summary.skipped as i64,
+            renamed: summary
+                .renamed_files
+                .into_iter()
+                .map(|r| dto::files::FileTransferRename {
+                    from: r.from,
+                    to: r.to,
+                })
+                .collect(),
+            skipped: summary.skipped_files,
             cancelled: summary.cancelled,
             failures: summary
                 .failed

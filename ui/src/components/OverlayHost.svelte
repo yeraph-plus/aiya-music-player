@@ -360,8 +360,19 @@
 
   /** 搬运目标目录弹窗：路径输入草稿（粘贴/手输，「浏览」回填）；关弹窗即清 */
   let targetDir = $state('');
+  /** 弹窗内可改的搬运选项：歌词携带（初值来自入口，改了随受理走） */
+  let targetLyrics = $state(true);
+  /** 重名冲突策略：重命名（顺序追加 (1)）/ 跳过 */
+  let targetPolicy = $state<'skip' | 'rename'>('rename');
   $effect(() => {
-    if (overlay.dialog?.kind !== 'pickTransferTarget') targetDir = '';
+    const d = overlay.dialog;
+    if (d?.kind !== 'pickTransferTarget') {
+      targetDir = '';
+      return;
+    }
+    // 开弹窗时从 payload 取初值（入口给的语义默认）；之后用户改，不回写 payload
+    targetLyrics = d.includeLyrics ?? true;
+    targetPolicy = d.namePolicy ?? 'rename';
   });
 
   /** 「浏览」：发起系统选框，选中即回填输入框（取消 = 输入保持不动） */
@@ -374,7 +385,10 @@
   function submitTargetDir(): void {
     if (overlay.dialog?.kind !== 'pickTransferTarget') return;
     if (!targetDir.trim()) return;
-    void fileTask.acceptTarget(targetDir);
+    void fileTask.acceptTarget(targetDir, {
+      includeLyrics: targetLyrics,
+      namePolicy: targetPolicy,
+    });
   }
 
   $effect(() => {
@@ -668,6 +682,25 @@
         onclick={() => void browseTargetDir()}
         disabled={fileTask.starting}
       >{t('library.fileTask.targetBrowse')}</Button>
+    </div>
+    <div class="target-opts">
+      <Switch
+        checked={targetLyrics}
+        label={t('library.fileTask.optLyrics')}
+        onchange={(v) => (targetLyrics = v)}
+      />
+      <span class="target-opts-label">{t('library.fileTask.optLyrics')}</span>
+      <span class="target-opts-spacer"></span>
+      <span class="target-opts-label">{t('library.fileTask.optPolicy')}</span>
+      <Select
+        label={t('library.fileTask.optPolicy')}
+        value={targetPolicy}
+        options={[
+          { value: 'rename', label: t('library.fileTask.policyRename') },
+          { value: 'skip', label: t('library.fileTask.policySkip') },
+        ]}
+        onchange={(v) => (targetPolicy = v as 'skip' | 'rename')}
+      />
     </div>
     {#snippet actions()}
       <Button onclick={() => overlay.closeDialog()} disabled={fileTask.starting}>{t('common.cancel')}</Button>
@@ -991,5 +1024,22 @@
   .target-row > :global(:first-child) {
     flex: 1;
     min-width: 0;
+  }
+
+  /* 选项行：歌词开关 + 冲突策略下拉，与上面输入行留一拍距离 */
+  .target-opts {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
+  }
+
+  .target-opts-label {
+    font-size: var(--fs-sm);
+    color: var(--text-2);
+  }
+
+  .target-opts-spacer {
+    flex: 1;
   }
 </style>

@@ -22,6 +22,7 @@ export * from './FileTransferCancelled';
 export * from './FileTransferDone';
 export * from './FileTransferFailure';
 export * from './FileTransferProgress';
+export * from './FileTransferRename';
 export * from './FileTransferStarted';
 export * from './FileTransferState';
 export * from './HistoryCleared';

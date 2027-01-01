@@ -76,6 +76,16 @@ pub struct TransferPlan {
     /// 计划期跳过数：源不存在（missing/丢文件）+ policy=Skip 的同名撞车 +
     /// 词撞车被 Skip（词不跟，音频照搬）
     pub skipped: usize,
+    /// 计划期跳过的**明细**（显示名：文件名；缺名退回完整路径），与
+    /// `skipped` 计数同口径（真机反馈：receipt 要能列出跳过了哪些）
+    pub skipped_files: Vec<String>,
+}
+
+/// 执行期因冲突改名而成功的音频（源名 → 目标名，receipt 明细用）。
+#[derive(Debug, Clone)]
+pub struct RenamedFile {
+    pub from: String,
+    pub to: String,
 }
 
 #[derive(Debug, Clone)]
@@ -97,9 +107,13 @@ pub struct TransferSummary {
     /// 音频成功数（copy/move 合计——一次任务只有一种 mode，receipt 由调用方带）
     pub transferred: usize,
     pub lrc_transferred: usize,
-    /// 因冲突改名而成功的音频数
+    /// 因冲突改名而成功的音频数（明细见 `renamed_files`）
     pub renamed: usize,
     pub skipped: usize,
+    /// 改名明细（源名 → 目标名），receipt 的 li 列表用
+    pub renamed_files: Vec<RenamedFile>,
+    /// 跳过明细（计划期收集，显示名），receipt 的 li 列表用
+    pub skipped_files: Vec<String>,
     pub failed: Vec<TransferFailure>,
     pub cancelled: bool,
 }
@@ -220,19 +234,29 @@ pub fn build_plan(
     let mut taken: HashSet<String> = HashSet::new();
     let mut entries = Vec::new();
     let mut skipped = 0usize;
+    let mut skipped_files: Vec<String> = Vec::new();
+    // 显示名：文件名优先（receipt 列表用），退回完整路径（极端：无文件名成分）
+    let display_name = |p: &Path| -> String {
+        p.file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| p.display().to_string())
+    };
 
     for source in sources {
         // missing 条目不搬、计 skip（"只搬磁盘上真实存在的文件"，docs/84 §1-4）
         if !source.is_file() {
             skipped += 1;
+            skipped_files.push(display_name(source));
             continue;
         }
         let Some(file_name) = source.file_name() else {
             skipped += 1;
+            skipped_files.push(display_name(source));
             continue;
         };
         let Some(target) = resolve_target(&root, Path::new(file_name), policy, &taken) else {
             skipped += 1;
+            skipped_files.push(display_name(source));
             continue;
         };
         taken.insert(taken_key(&target));
@@ -256,6 +280,7 @@ pub fn build_plan(
                     // 能体现出"词没跟上"（不能静默放弃，docs/84 审查发现 ⑤）
                     None => {
                         skipped += 1;
+                        skipped_files.push(display_name(&lrc_source));
                         None
                     }
                 }
@@ -281,6 +306,7 @@ pub fn build_plan(
         root,
         entries,
         skipped,
+        skipped_files,
     })
 }
 
@@ -295,6 +321,7 @@ pub fn run_transfer(
     let total = plan.entries.len();
     let mut summary = TransferSummary {
         skipped: plan.skipped,
+        skipped_files: plan.skipped_files.clone(),
         ..TransferSummary::default()
     };
     for (i, entry) in plan.entries.iter().enumerate() {
@@ -325,6 +352,20 @@ pub fn run_transfer(
         summary.transferred += 1;
         if entry.audio.target.file_name() != entry.audio.source.file_name() {
             summary.renamed += 1;
+            summary.renamed_files.push(RenamedFile {
+                from: entry
+                    .audio
+                    .source
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                to: entry
+                    .audio
+                    .target
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+            });
         }
         if let Some(lrc) = &entry.lrc {
             match transfer_one(lrc, plan.mode) {

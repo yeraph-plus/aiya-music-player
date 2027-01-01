@@ -996,8 +996,8 @@ export class MockBackend {
           targetDir: a.options?.folder ? `${a.targetDir}\\${a.options.folder}` : a.targetDir,
           transferred: planned,
           lrcTransferred: planned,
-          renamed: 0,
-          skipped: 0,
+          renamed: [],
+          skipped: [],
           cancelled: false,
           failures: [],
         });
@@ -1018,8 +1018,8 @@ export class MockBackend {
       targetDir: '',
       transferred: 0,
       lrcTransferred: 0,
-      renamed: 0,
-      skipped: 0,
+      renamed: [],
+      skipped: [],
       cancelled: true,
       failures: [],
     });

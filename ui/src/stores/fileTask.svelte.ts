@@ -129,11 +129,15 @@ class FileTaskStore {
   /**
    * 目标目录弹窗的受理段（docs/84 §1-5 编排的应用内弹窗版）：路径由弹窗
    * 给出（粘贴输入或「浏览」走系统选框回填），系统选框不再是唯一入口。
+   * `options` 是弹窗内的选项控件值（歌词/冲突策略），不给回退 payload 初值。
    * 受理成功 → 关弹窗进 running 态；失败 → 错误条说明、**弹窗保留**
    * （路径可能有手误，改完直接重试，不用重开）。busy 前置闸照旧（弹窗
    * 挂着期间任务可能被别的入口占了）。
    */
-  async acceptTarget(dir: string): Promise<void> {
+  async acceptTarget(
+    dir: string,
+    options?: { includeLyrics: boolean; namePolicy: 'skip' | 'rename' },
+  ): Promise<void> {
     const dlg = overlay.dialog;
     if (dlg?.kind !== 'pickTransferTarget') return;
     const target = dir.trim();
@@ -146,8 +150,8 @@ class FileTaskStore {
     try {
       const started = await ipc.files.transferStart(dlg.scope, target, {
         mode: dlg.mode,
-        includeLyrics: dlg.includeLyrics ?? true,
-        namePolicy: dlg.namePolicy ?? 'rename',
+        includeLyrics: options?.includeLyrics ?? dlg.includeLyrics ?? true,
+        namePolicy: options?.namePolicy ?? dlg.namePolicy ?? 'rename',
         folder: dlg.folder,
       });
       overlay.closeDialog();
