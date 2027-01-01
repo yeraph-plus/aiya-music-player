@@ -203,6 +203,7 @@ export const shellZh = {
   /* 通用件（Dialog / InlineError / Pagination / Chip / 对话框按钮） */
   'common.close': '关闭',
   'common.cancel': '取消',
+  'common.confirm': '确定',
   'common.save': '保存',
   'common.create': '创建',
   'common.delete': '删除',
@@ -352,6 +353,7 @@ export const shellEn: Record<keyof typeof shellZh, string> = { ...shellKeysEn,
 
   'common.close': 'Close',
   'common.cancel': 'Cancel',
+  'common.confirm': 'Confirm',
   'common.save': 'Save',
   'common.create': 'Create',
   'common.delete': 'Delete',

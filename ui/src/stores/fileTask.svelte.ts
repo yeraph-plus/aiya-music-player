@@ -6,6 +6,7 @@ import type { PlaylistSummary } from '../lib/ipc/generated/PlaylistSummary';
 import { library } from './library.svelte';
 import { list } from './list.svelte';
 import { notify } from './notify.svelte';
+import { overlay } from './overlay.svelte';
 import { selection } from './selection.svelte';
 
 /**
@@ -19,9 +20,11 @@ import { selection } from './selection.svelte';
  * 终态后的动作也不同（移动 → 触发扫描；拷贝 → 只报汇总），合在一起只会让
  * `scan` 的编排语义变糊。
  *
- * 入口有四个（歌单右键拷贝/移动、歌单页导出歌单、未来曲库多选），全部收敛
- * 到 `startForPlaylist`：目录选择（`pickFolder`，null = 用户取消）→ 受理。
- * 任务进行中再点任何入口 = 已有任务占用，吐司提示并把已有弹窗续显出来。
+ * 入口有四个（歌单右键拷贝/移动、歌单页导出歌单、曲库多选），全部收敛到
+ * `startForPlaylist` / `startForTracks`：入口闸（占用/空态吐司）→ 打开**应用内
+ * 目标目录弹窗**（粘贴/输入路径，「浏览」键发起系统选框回填，真机反馈改版）
+ * → `acceptTarget` 受理 → 终态。任务进行中再点任何入口 = 已有任务占用，
+ * 吐司提示并把已有弹窗续显出来。
  */
 class FileTaskStore {
   /** 进行中任务的进度快照（running = 弹窗显示进度与取消键） */
@@ -71,65 +74,83 @@ class FileTaskStore {
   /**
    * 对整个歌单发起搬运。`mode = 'move'` 且 `wrapFolder` 不给时是"整理"语义
    * （平铺进所选目录）；歌单页「导出歌单」传 `wrapFolder: true`（目标套一级
-   * 清洗后的歌单名文件夹）。已有任务进行中 = 占用：吐司提示，弹窗仍挂着
-   * （running/receipt 不动），用户自己回到那个弹窗。
+   * 清洗后的歌单名文件夹）。
+   *
+   * 真机反馈改版：入口不再直接弹系统选框，而是先开**应用内目标目录弹窗**
+   * （粘贴/输入路径，「浏览」键才发起系统选框回填）。这里只做入口闸
+   * （占用/空歌单吐司）+ 打开弹窗；受理在 `acceptTarget`。
    */
-  async startForPlaylist(
+  startForPlaylist(
     playlist: PlaylistSummary,
     mode: 'copy' | 'move',
     options?: { wrapFolder?: boolean; includeLyrics?: boolean; namePolicy?: 'skip' | 'rename' },
-  ): Promise<void> {
-    await this.accept(
-      { kind: 'playlist', id: playlist.id },
+  ): void {
+    if (!this.entryGate(playlist.trackCount)) return;
+    overlay.dialog = {
+      kind: 'pickTransferTarget',
       mode,
-      options?.includeLyrics ?? true,
-      options?.namePolicy ?? 'rename',
-      options?.wrapFolder ? playlist.name : undefined,
-      playlist,
-    );
+      scope: { kind: 'playlist', id: playlist.id },
+      folder: options?.wrapFolder ? playlist.name : undefined,
+      includeLyrics: options?.includeLyrics ?? true,
+      namePolicy: options?.namePolicy ?? 'rename',
+      trackCount: playlist.trackCount,
+    };
   }
 
   /**
    * 曲目选择集搬运（docs/85 曲目级「移动到…」）。scope=tracks 的后端通道
-   * docs/84 就已预留，这里只是接上：与歌单入口共用受理段与任务弹窗。
+   * docs/84 就已预留，这里只是接上：与歌单入口共用目标目录弹窗与任务弹窗。
    * 平铺进所选目录（无歌单名文件夹），策略/歌词取默认。
    */
-  async startForTracks(ids: string[], mode: 'copy' | 'move'): Promise<void> {
+  startForTracks(ids: string[], mode: 'copy' | 'move'): void {
     if (ids.length === 0) return;
-    await this.accept({ kind: 'tracks', ids }, mode, true, 'rename', undefined, null);
+    if (!this.entryGate(ids.length)) return;
+    overlay.dialog = {
+      kind: 'pickTransferTarget',
+      mode,
+      scope: { kind: 'tracks', ids },
+      trackCount: ids.length,
+    };
+  }
+
+  /** 入口闸：任务占用 / 空歌单（或空选择）→ 吐司说明，不开弹窗 */
+  private entryGate(trackCount: number): boolean {
+    if (this.running || this.starting) {
+      notify.showToast(t('library.fileTask.busyToast'));
+      return false;
+    }
+    if (trackCount === 0) {
+      notify.showToast(t('library.fileTask.emptyPlaylistToast'));
+      return false;
+    }
+    return true;
   }
 
   /**
-   * 共享受理段（docs/84 §1-5 编排）：pickFolder（null = 用户取消）→
-   * 受理 → 弹窗进入 running 态。`scopeSource` 仅用于空歌单提示。
+   * 目标目录弹窗的受理段（docs/84 §1-5 编排的应用内弹窗版）：路径由弹窗
+   * 给出（粘贴输入或「浏览」走系统选框回填），系统选框不再是唯一入口。
+   * 受理成功 → 关弹窗进 running 态；失败 → 错误条说明、**弹窗保留**
+   * （路径可能有手误，改完直接重试，不用重开）。busy 前置闸照旧（弹窗
+   * 挂着期间任务可能被别的入口占了）。
    */
-  private async accept(
-    scope: { kind: 'playlist'; id: string } | { kind: 'tracks'; ids: string[] },
-    mode: 'copy' | 'move',
-    includeLyrics: boolean,
-    namePolicy: 'skip' | 'rename',
-    folder: string | undefined,
-    scopeSource: PlaylistSummary | null,
-  ): Promise<void> {
+  async acceptTarget(dir: string): Promise<void> {
+    const dlg = overlay.dialog;
+    if (dlg?.kind !== 'pickTransferTarget') return;
+    const target = dir.trim();
+    if (!target) return;
     if (this.running || this.starting) {
       notify.showToast(t('library.fileTask.busyToast'));
       return;
     }
-    if (scopeSource && scopeSource.trackCount === 0) {
-      notify.showToast(t('library.fileTask.emptyPlaylistToast'));
-      return;
-    }
     this.starting = true;
     try {
-      // 系统目录选择框；null = 用户取消，什么也不做
-      const dir = await ipc.library.pickFolder();
-      if (!dir) return;
-      const started = await ipc.files.transferStart(scope, dir, {
-        mode,
-        includeLyrics,
-        namePolicy,
-        folder,
+      const started = await ipc.files.transferStart(dlg.scope, target, {
+        mode: dlg.mode,
+        includeLyrics: dlg.includeLyrics ?? true,
+        namePolicy: dlg.namePolicy ?? 'rename',
+        folder: dlg.folder,
       });
+      overlay.closeDialog();
       this.receipt = null;
       this.running = {
         jobId: started.jobId,
@@ -139,8 +160,7 @@ class FileTaskStore {
       };
     } catch (e) {
       if (isBusy(e)) {
-        // 理论上到不了（本 store 已有 running 前置闸），但两个窗口 /
-        // 双击竞态下后端闸是最后的防线：话说明白，不当故障报
+        // 两个窗口 / 双击竞态下后端闸是最后的防线：话说明白，不当故障报
         notify.showToast(t('library.fileTask.busyToast'));
         return;
       }

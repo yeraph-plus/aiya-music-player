@@ -351,6 +351,26 @@
 
   /** 筛选器流派下拉（与歌单编辑器同一个缓存源；独立 effect，见上面的教训注释） */
   let filterGenres = $state<string[]>([]);
+
+  /** 搬运目标目录弹窗：路径输入草稿（粘贴/手输，「浏览」回填）；关弹窗即清 */
+  let targetDir = $state('');
+  $effect(() => {
+    if (overlay.dialog?.kind !== 'pickTransferTarget') targetDir = '';
+  });
+
+  /** 「浏览」：发起系统选框，选中即回填输入框（取消 = 输入保持不动） */
+  async function browseTargetDir(): Promise<void> {
+    const picked = await ipc.library.pickFolder();
+    if (picked) targetDir = picked;
+  }
+
+  /** 确认受理：空路径不提交（键已禁用，这里是防 Enter 直提的闸） */
+  function submitTargetDir(): void {
+    if (overlay.dialog?.kind !== 'pickTransferTarget') return;
+    if (!targetDir.trim()) return;
+    void fileTask.acceptTarget(targetDir);
+  }
+
   $effect(() => {
     if (overlay.dialog?.kind === 'trackFilter') {
       void library
@@ -616,6 +636,42 @@
       <Button variant="danger" onclick={submitDeleteFiles}>{t('common.delete')}</Button>
     {/snippet}
   </AlertDialog>
+{:else if overlay.dialog?.kind === 'pickTransferTarget'}
+  <!--
+    搬运目标目录弹窗（真机反馈改版）：不再直接弹系统选框——路径在应用内
+    粘贴/输入，「浏览」键才发起系统选框回填。标题沿用菜单语义（移动/拷贝），
+    受理在 fileTask.acceptTarget（失败弹窗保留，改路径可直接重试）。
+  -->
+  <Dialog
+    title={t(overlay.dialog.mode === 'move' ? 'lib.menu.moveFilesTo' : 'lib.menu.copyFilesTo')}
+    width="sm"
+    dismissible={!fileTask.starting}
+    onclose={() => overlay.closeDialog()}
+  >
+    <div class="target-row">
+      <Field
+        label={t('library.fileTask.targetPlaceholder')}
+        hideLabel
+        type="text"
+        placeholder={t('library.fileTask.targetPlaceholder')}
+        value={targetDir}
+        oninput={(v) => (targetDir = v)}
+        onenter={submitTargetDir}
+      />
+      <Button
+        onclick={() => void browseTargetDir()}
+        disabled={fileTask.starting}
+      >{t('library.fileTask.targetBrowse')}</Button>
+    </div>
+    {#snippet actions()}
+      <Button onclick={() => overlay.closeDialog()} disabled={fileTask.starting}>{t('common.cancel')}</Button>
+      <Button
+        variant="primary"
+        disabled={!targetDir.trim() || fileTask.starting}
+        onclick={submitTargetDir}
+      >{t('common.confirm')}</Button>
+    {/snippet}
+  </Dialog>
 {:else if overlay.dialog?.kind === 'trackFilter'}
   <!--
     筛选器：固定字段表单，每个可筛字段一行，留空即不过滤
@@ -916,5 +972,18 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* 搬运目标目录弹窗：输入框占满余量，浏览键贴右 */
+  .target-row {
+    display: flex;
+    gap: var(--space-2);
+    align-items: flex-end;
+    margin-bottom: var(--space-2);
+  }
+
+  .target-row > :global(:first-child) {
+    flex: 1;
+    min-width: 0;
   }
 </style>

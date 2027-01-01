@@ -119,7 +119,10 @@
 - 事件 `files:progress`（每文件一帧）+ `files:done`（receipt：copied/moved/
   renamed/skipped/failed 计数 + 失败明细）。
 - 目录选择复用 `tauri-plugin-dialog` folder picker，走 playlist_import 的
-  spawn 线程范式（blocking API 主线程死锁）。
+  spawn 线程范式（blocking API 主线程死锁）。**真机反馈改版（2027-01-02）**：
+  系统选框不再是唯一入口——UI 先开应用内「目标目录」弹窗（粘贴/输入路径 +
+  「浏览」键才发起系统选框回填），受理在 `fileTask.acceptTarget`；入口闸
+  （占用/空态）在开弹窗前拦。后端命令与 capabilities 零改动。
 - 装配红线：`lib.rs` 注册 + `tests/ipc_contract.rs` 的 `COMMAND_SRC` 加新
   文件；DTO 进 `aiya-dto`（ts-rs 生成物）+ mock/backend.ts + client.ts 三处同步。
 

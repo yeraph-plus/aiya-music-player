@@ -20,6 +20,22 @@ export type Dialog =
   | { kind: 'addToPlaylist'; ids: string[] }
   | { kind: 'removeTracks'; ids: string[] }
   | { kind: 'confirmDeleteFiles'; ids: string[]; names: string[] }
+  /**
+   * 搬运目标目录弹窗（真机反馈：不再直接弹系统选框）。路径在弹窗内
+   * 粘贴/输入，「浏览」键才发起系统选框回填。payload 是受理段
+   * （fileTask.acceptTarget）需要的全部入参快照。
+   */
+  | {
+      kind: 'pickTransferTarget';
+      mode: 'copy' | 'move';
+      scope: { kind: 'playlist'; id: string } | { kind: 'tracks'; ids: string[] };
+      /** 目标套一级子文件夹名（歌单整理/导出语义）；平铺 = 不给 */
+      folder?: string;
+      includeLyrics?: boolean;
+      namePolicy?: 'skip' | 'rename';
+      /** 空态提示用（空歌单/空选择在入口就拦，进弹窗的必非空） */
+      trackCount: number;
+    }
   /** 列表工具条的筛选器模态框；草稿状态在 OverlayHost 本地 */
   | { kind: 'trackFilter' }
   /**
