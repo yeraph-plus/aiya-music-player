@@ -18,6 +18,8 @@ export interface MenuItem {
   danger?: boolean;
   /** 选中标记（预设菜单的当前项）：组件画勾，读屏不把"✓"念进 label */
   selected?: boolean;
+  /** 分组分隔线：非交互项，label/action 不参与渲染（组件画 Divider） */
+  separator?: boolean;
 }
 
 export interface TrackMenuActions {
@@ -53,6 +55,8 @@ export function trackMenuItems(
 ): MenuItem[] {
   const inPlaylist = view.kind === 'playlist';
   const items: MenuItem[] = [];
+  // 上半：播放器内操作（动索引/队列/歌单，不碰磁盘文件）。
+  // 「移除」只删索引不删文件，归这半，danger 收尾。
   if (!multi) {
     items.push(
       { label: t('lib.menu.play'), action: actions.play, disabled: !track },
@@ -68,29 +72,26 @@ export function trackMenuItems(
     items.push(
       { label: t('lib.menu.viewArtist'), action: actions.filterByArtist, disabled: !track?.artistId || self === 'artist' },
       { label: t('lib.menu.viewAlbum'), action: actions.filterByAlbum, disabled: !track?.albumId || self === 'album' },
-      { label: t('lib.menu.reveal'), action: actions.reveal, disabled: !track },
     );
   }
-  // 文件级动作（docs/85）：与「移出曲库」是两件事——上面只删索引，
-  // 下面动磁盘文件。「删除文件」放最底部：文件进回收站仍比移出曲库重一级，
-  // danger 醒目 + 位置惯例（最重的动作在最下面）。
-  items.push({
-    label: t('lib.menu.moveFilesTo'),
-    action: actions.moveFilesTo,
-    disabled: !track,
-  });
   items.push({
     label: inPlaylist ? t('lib.menu.removeFromPlaylist') : t('lib.menu.removeFromLibrary'),
     action: actions.remove,
     disabled: !track,
     danger: true,
   });
-  items.push({
-    label: t('lib.menu.deleteFiles'),
-    action: actions.deleteFiles,
-    disabled: !track,
-    danger: true,
-  });
+  // 分组分隔线：上半播放器内操作，下半文件操作（真机反馈的分组惯例）
+  items.push({ label: '', action: () => {}, separator: true });
+  // 下半：文件操作（动磁盘文件）。顺序由轻到重：显示 → 移动 → 删除，
+  // 「删除文件」进回收站仍是最重的一级，danger 醒目 + 位置惯例（最重
+  // 的动作在最下面）。
+  if (!multi) {
+    items.push({ label: t('lib.menu.reveal'), action: actions.reveal, disabled: !track });
+  }
+  items.push(
+    { label: t('lib.menu.moveFilesTo'), action: actions.moveFilesTo, disabled: !track },
+    { label: t('lib.menu.deleteFiles'), action: actions.deleteFiles, disabled: !track, danger: true },
+  );
   return items;
 }
 

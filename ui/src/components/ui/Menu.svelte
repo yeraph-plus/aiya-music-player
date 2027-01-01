@@ -76,19 +76,23 @@
       sideOffset={2}
       collisionPadding={8}
     >
-      {#each items as item (item.label)}
-        <DropdownMenu.Item
-          class={`k-menu-item${item.danger ? ' danger' : ''}`}
-          disabled={item.disabled ?? false}
-          onSelect={() => pick(item)}
-        >
-          <!-- 选中标记：勾选图标由组件渲染，避免调用方在 label 中拼接 '✓ '
-               而被读屏念出。菜单中存在任一选中项时，整组预留勾位以保持对齐。 -->
-          <span class="k-menu-check" class:on={item.selected} aria-hidden="true">
-            {#if item.selected}<Check size={13} />{/if}
-          </span>
-          {item.label}
-        </DropdownMenu.Item>
+      {#each items as item, i (i)}
+        {#if item.separator}
+          <DropdownMenu.Separator class="k-menu-sep" />
+        {:else}
+          <DropdownMenu.Item
+            class={`k-menu-item${item.danger ? ' danger' : ''}`}
+            disabled={item.disabled ?? false}
+            onSelect={() => pick(item)}
+          >
+            <!-- 选中标记：勾选图标由组件渲染，避免调用方在 label 中拼接 '✓ '
+                 而被读屏念出。菜单中存在任一选中项时，整组预留勾位以保持对齐。 -->
+            <span class="k-menu-check" class:on={item.selected} aria-hidden="true">
+              {#if item.selected}<Check size={13} />{/if}
+            </span>
+            {item.label}
+          </DropdownMenu.Item>
+        {/if}
       {/each}
     </DropdownMenu.Content>
   </DropdownMenu.Portal>
@@ -152,5 +156,12 @@
 
   :global(.k-menu-item.danger) {
     color: var(--danger);
+  }
+
+  /* 分组分隔线（上半播放器内操作 / 下半文件操作） */
+  :global(.k-menu-sep) {
+    height: 1px;
+    margin: var(--space-2) var(--space-1);
+    background: var(--line);
   }
 </style>
