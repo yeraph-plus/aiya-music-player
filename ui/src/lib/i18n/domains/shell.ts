@@ -178,8 +178,7 @@ export const shellZh = {
   'shell.playlist.deleteDesc': '「{name}」会被删除，曲库里的歌曲不受影响。',
   'shell.playlist.removeTracksTitle': '从曲库移除',
   'shell.playlist.removeTracksDesc': '将从曲库移除 {n} 首曲目。磁盘上的文件不会被删除，下次扫描会重新导入。',
-  'shell.playlist.deleteFilesTitle': '删除 {n} 个音频文件',
-  'shell.playlist.deleteFilesDesc': '将移动到回收站',
+  'shell.playlist.deleteFilesTitle': '将 {n} 个文件移动到回收站',
 
   /* OverlayHost：筛选器对话框 */
   'shell.filter.title': '筛选曲目',
@@ -331,8 +330,7 @@ export const shellEn: Record<keyof typeof shellZh, string> = { ...shellKeysEn,
   'shell.playlist.deleteDesc': '"{name}" will be deleted. Tracks in the library are not affected.',
   'shell.playlist.removeTracksTitle': 'Remove from library',
   'shell.playlist.removeTracksDesc': 'This removes {n} tracks from the library. Files on disk are not deleted and will be imported again on the next scan.',
-  'shell.playlist.deleteFilesTitle': 'Delete {n} audio files',
-  'shell.playlist.deleteFilesDesc': 'These files will be moved to the recycle bin',
+  'shell.playlist.deleteFilesTitle': 'Move {n} files to the recycle bin',
 
   'shell.filter.title': 'Filter tracks',
   'shell.filter.desc': 'Filter the current list by date added, genre, artist, album or year; empty fields are ignored, and the filter clears when you leave the page',

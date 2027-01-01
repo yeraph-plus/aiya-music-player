@@ -599,7 +599,6 @@
 {:else if overlay.dialog?.kind === 'confirmDeleteFiles'}
   <AlertDialog
     title={t('shell.playlist.deleteFilesTitle', { n: overlay.dialog.ids.length })}
-    description={t('shell.playlist.deleteFilesDesc')}
     onclose={() => overlay.closeDialog()}
     autofocus={() => deleteCancelEl?.focus()}
   >
@@ -902,15 +901,13 @@
     text-align: center;
   }
 
-  /* 删除确认弹窗的文件名清单：超高滚动，单行截断 */
+  /* 删除确认弹窗的曲目清单：超高滚动，单行截断，无描线（真机反馈） */
   .delete-files-list {
     margin: 0 0 4px;
     padding: 0;
     max-height: 180px;
     overflow-y: auto;
     list-style: none;
-    border: 1px solid var(--line);
-    border-radius: 6px;
   }
 
   .delete-files-list li {
@@ -919,9 +916,5 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .delete-files-list li + li {
-    border-top: 1px solid var(--line);
   }
 </style>
